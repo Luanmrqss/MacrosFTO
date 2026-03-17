@@ -20,6 +20,7 @@ import {
   Info,
 } from 'lucide-react-native';
 import { useNavigation, NavigationProp } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMacros } from '../context/MacrosContext';
 import { theme } from '../styles/theme';
 import { RootStackParamList } from '../../App';
@@ -105,6 +106,7 @@ const fieldStyles = StyleSheet.create({
 });
 
 export default function AddCustomFoodScreen() {
+  const insets = useSafeAreaInsets();
   const { addCustomFood } = useMacros();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
 
@@ -141,7 +143,7 @@ export default function AddCustomFoodScreen() {
   return (
     <KeyboardAvoidingView
       style={styles.screen}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
         style={styles.scroll}
@@ -249,7 +251,7 @@ export default function AddCustomFoodScreen() {
       </ScrollView>
 
       {/* Save Button */}
-      <View style={styles.bottomAction}>
+      <View style={[styles.bottomAction, { paddingBottom: insets.bottom + theme.spacing.m }]}>
         <TouchableOpacity style={styles.saveBtn} onPress={handleSave}>
           <Save size={18} color="#fff" strokeWidth={2.5} />
           <Text style={styles.saveBtnText}>Salvar Alimento</Text>
@@ -410,10 +412,6 @@ const styles = StyleSheet.create({
 
   // Bottom
   bottomAction: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
     padding: theme.spacing.m,
     backgroundColor: theme.colors.background,
     borderTopWidth: 1,

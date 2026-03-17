@@ -1,39 +1,38 @@
-import React, { useState } from 'react';
+import { NavigationProp, useNavigation } from "@react-navigation/native";
 import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  StatusBar,
-  Modal,
-  TextInput,
-  KeyboardAvoidingView,
-  Platform,
-} from 'react-native';
-import {
-  Home,
   BarChart3,
-  Library,
-  User,
-  Plus,
-  Pencil,
-  Trash2,
   Check,
-  Sunset,
-  UtensilsCrossed,
-  Moon,
   Cookie,
   Flame,
-  ChevronRight,
-} from 'lucide-react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useNavigation, NavigationProp } from '@react-navigation/native';
-import { useMacros, MealKey, EatenFood } from '../context/MacrosContext';
-import { theme } from '../styles/theme';
-import CalorieRing from '../components/CalorieRing';
-import MacroChip from '../components/MacroChip';
-import { RootStackParamList } from '../../App';
+  Home,
+  Library,
+  Moon,
+  Pencil,
+  Plus,
+  Sunset,
+  Trash2,
+  User,
+  UtensilsCrossed,
+} from "lucide-react-native";
+import React, { useState } from "react";
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { RootStackParamList } from "../../App";
+import CalorieRing from "../components/CalorieRing";
+import MacroChip from "../components/MacroChip";
+import { EatenFood, MealKey, useMacros } from "../context/MacrosContext";
+import { theme } from "../styles/theme";
 
 const MEAL_META: {
   key: MealKey;
@@ -41,10 +40,10 @@ const MEAL_META: {
   Icon: React.ComponentType<any>;
   color: string;
 }[] = [
-  { key: 'breakfast', name: 'Café da Manhã', Icon: Sunset,          color: '#F59E0B' },
-  { key: 'lunch',     name: 'Almoço',        Icon: UtensilsCrossed, color: '#34D399' },
-  { key: 'dinner',    name: 'Jantar',         Icon: Moon,            color: '#60A5FA' },
-  { key: 'snacks',    name: 'Lanches',        Icon: Cookie,          color: '#F472B6' },
+  { key: "breakfast", name: "Café da Manhã", Icon: Sunset, color: "#F59E0B" },
+  { key: "lunch", name: "Almoço", Icon: UtensilsCrossed, color: "#34D399" },
+  { key: "dinner", name: "Jantar", Icon: Moon, color: "#60A5FA" },
+  { key: "snacks", name: "Lanches", Icon: Cookie, color: "#F472B6" },
 ];
 
 interface EditState {
@@ -61,24 +60,27 @@ export default function HomeScreen() {
   const [editState, setEditState] = useState<EditState | null>(null);
 
   const totals = React.useMemo(() => {
-    let cals = 0, prot = 0, carbs = 0, fat = 0;
-    Object.values(meals).forEach(mealFoods =>
-      mealFoods.forEach(f => {
-        cals  += f.calories || 0;
-        prot  += f.protein  || 0;
-        carbs += f.carbs    || 0;
-        fat   += f.fat      || 0;
-      })
+    let cals = 0,
+      prot = 0,
+      carbs = 0,
+      fat = 0;
+    Object.values(meals).forEach((mealFoods) =>
+      mealFoods.forEach((f) => {
+        cals += f.calories || 0;
+        prot += f.protein || 0;
+        carbs += f.carbs || 0;
+        fat += f.fat || 0;
+      }),
     );
     return { calories: cals, protein: prot, carbs, fat };
   }, [meals]);
 
   // Today's date formatted
   const today = new Date();
-  const dateStr = today.toLocaleDateString('pt-BR', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
+  const dateStr = today.toLocaleDateString("pt-BR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
   });
   const capitalized = dateStr.charAt(0).toUpperCase() + dateStr.slice(1);
 
@@ -94,7 +96,7 @@ export default function HomeScreen() {
     setEditState(null);
   };
 
-  const renderMealCard = (meta: typeof MEAL_META[0]) => {
+  const renderMealCard = (meta: (typeof MEAL_META)[0]) => {
     const mealFoods: EatenFood[] = meals[meta.key] || [];
     const mealCals = mealFoods.reduce((sum, f) => sum + (f.calories || 0), 0);
     const MealIcon = meta.Icon;
@@ -104,19 +106,31 @@ export default function HomeScreen() {
         {/* Meal Header */}
         <View style={styles.mealHeader}>
           <View style={styles.mealLeft}>
-            <View style={[styles.mealIconBg, { backgroundColor: meta.color + '22' }]}>
+            <View
+              style={[
+                styles.mealIconBg,
+                { backgroundColor: meta.color + "22" },
+              ]}
+            >
               <MealIcon size={20} color={meta.color} strokeWidth={2} />
             </View>
             <View>
               <Text style={styles.mealTitle}>{meta.name}</Text>
               <Text style={styles.mealSubtitle}>
-                {mealFoods.length > 0 ? `${mealFoods.length} item(s)` : 'Não registrado'}
+                {mealFoods.length > 0
+                  ? `${mealFoods.length} item(s)`
+                  : "Não registrado"}
               </Text>
             </View>
           </View>
           <View style={styles.mealRight}>
             {mealFoods.length > 0 && (
-              <View style={[styles.calsBadge, { backgroundColor: meta.color + '22' }]}>
+              <View
+                style={[
+                  styles.calsBadge,
+                  { backgroundColor: meta.color + "22" },
+                ]}
+              >
                 <Flame size={10} color={meta.color} strokeWidth={2.5} />
                 <Text style={[styles.calsBadgeText, { color: meta.color }]}>
                   {mealCals} kcal
@@ -125,7 +139,12 @@ export default function HomeScreen() {
             )}
             <TouchableOpacity
               style={[styles.addMealBtn, { backgroundColor: meta.color }]}
-              onPress={() => navigation.navigate('Search', { mealKey: meta.key, mealName: meta.name })}
+              onPress={() =>
+                navigation.navigate("Search", {
+                  mealKey: meta.key,
+                  mealName: meta.name,
+                })
+              }
             >
               <Plus size={18} color="#fff" strokeWidth={2.5} />
             </TouchableOpacity>
@@ -140,30 +159,41 @@ export default function HomeScreen() {
                 key={food.id}
                 style={[
                   styles.foodRow,
-                  idx === mealFoods.length - 1 && { borderBottomWidth: 0 }
+                  idx === mealFoods.length - 1 && { borderBottomWidth: 0 },
                 ]}
               >
                 <View style={styles.foodLeft}>
                   <Text style={styles.foodName}>{food.name}</Text>
                   <Text style={styles.foodDetail}>
-                    {food.amountGrams}g • P:{food.protein}g C:{food.carbs}g G:{food.fat}g
+                    {food.amountGrams}g • P:{food.protein}g C:{food.carbs}g G:
+                    {food.fat}g
                   </Text>
                 </View>
                 <View style={styles.foodRight}>
                   <Text style={styles.foodCals}>{food.calories} kcal</Text>
                   {/* Edit */}
                   <TouchableOpacity
-                    style={[styles.actionBtn, { backgroundColor: meta.color + '22' }]}
+                    style={[
+                      styles.actionBtn,
+                      { backgroundColor: meta.color + "22" },
+                    ]}
                     onPress={() => openEdit(food, meta.key)}
                   >
                     <Pencil size={13} color={meta.color} strokeWidth={2} />
                   </TouchableOpacity>
                   {/* Delete */}
                   <TouchableOpacity
-                    style={[styles.actionBtn, { backgroundColor: theme.colors.error + '22' }]}
+                    style={[
+                      styles.actionBtn,
+                      { backgroundColor: theme.colors.error + "22" },
+                    ]}
                     onPress={() => removeFoodFromMeal(meta.key, food.id)}
                   >
-                    <Trash2 size={13} color={theme.colors.error} strokeWidth={2} />
+                    <Trash2
+                      size={13}
+                      color={theme.colors.error}
+                      strokeWidth={2}
+                    />
                   </TouchableOpacity>
                 </View>
               </View>
@@ -180,17 +210,22 @@ export default function HomeScreen() {
         const amt = parseInt(editState.amount) || 0;
         const baseMult = 100 / editState.food.amountGrams;
         return {
-          calories: Math.round(editState.food.calories * baseMult * amt / 100),
-          protein:  Math.round(editState.food.protein  * baseMult * amt / 100),
-          carbs:    Math.round(editState.food.carbs    * baseMult * amt / 100),
-          fat:      Math.round(editState.food.fat      * baseMult * amt / 100),
+          calories: Math.round(
+            (editState.food.calories * baseMult * amt) / 100,
+          ),
+          protein: Math.round((editState.food.protein * baseMult * amt) / 100),
+          carbs: Math.round((editState.food.carbs * baseMult * amt) / 100),
+          fat: Math.round((editState.food.fat * baseMult * amt) / 100),
         };
       })()
     : null;
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar
+        barStyle="light-content"
+        backgroundColor={theme.colors.background}
+      />
 
       <ScrollView
         style={styles.scroll}
@@ -205,23 +240,46 @@ export default function HomeScreen() {
           </View>
           <TouchableOpacity
             style={styles.avatar}
-            onPress={() => navigation.navigate('Profile')}
+            onPress={() => navigation.navigate("Profile")}
           >
-            <User size={20} color={theme.colors.textSecondary} strokeWidth={2} />
+            <User
+              size={20}
+              color={theme.colors.textSecondary}
+              strokeWidth={2}
+            />
           </TouchableOpacity>
         </View>
 
         {/* Calorie Ring Card */}
         <View style={styles.ringCard}>
-          <CalorieRing consumed={totals.calories} target={targets.calories} size={180} />
+          <CalorieRing
+            consumed={totals.calories}
+            target={targets.calories}
+            size={180}
+          />
 
           {/* Macro Row */}
           <View style={styles.macroRow}>
-            <MacroChip label="Proteína"    current={totals.protein} target={targets.protein} color={theme.colors.protein} />
+            <MacroChip
+              label="Proteína"
+              current={totals.protein}
+              target={targets.protein}
+              color={theme.colors.protein}
+            />
             <View style={styles.macroDivider} />
-            <MacroChip label="Carboidrato" current={totals.carbs}   target={targets.carbs}   color={theme.colors.carbs} />
+            <MacroChip
+              label="Carboidrato"
+              current={totals.carbs}
+              target={targets.carbs}
+              color={theme.colors.carbs}
+            />
             <View style={styles.macroDivider} />
-            <MacroChip label="Gordura"     current={totals.fat}     target={targets.fat}     color={theme.colors.fat} />
+            <MacroChip
+              label="Gordura"
+              current={totals.fat}
+              target={targets.fat}
+              color={theme.colors.fat}
+            />
           </View>
         </View>
 
@@ -230,7 +288,7 @@ export default function HomeScreen() {
           <Text style={styles.sectionTitle}>Minhas Refeições</Text>
           <TouchableOpacity
             style={styles.sectionActionBtn}
-            onPress={() => navigation.navigate('Profile')}
+            onPress={() => navigation.navigate("Profile")}
           >
             <User size={13} color={theme.colors.primary} strokeWidth={2.5} />
             <Text style={styles.sectionAction}>Perfil</Text>
@@ -245,7 +303,12 @@ export default function HomeScreen() {
       {/* FAB */}
       <TouchableOpacity
         style={[styles.fab, { bottom: insets.bottom + 76 }]}
-        onPress={() => navigation.navigate('Search', { mealKey: 'breakfast', mealName: 'Refeição' })}
+        onPress={() =>
+          navigation.navigate("Search", {
+            mealKey: "breakfast",
+            mealName: "Refeição",
+          })
+        }
       >
         <Plus size={28} color="#fff" strokeWidth={2.5} />
       </TouchableOpacity>
@@ -258,7 +321,7 @@ export default function HomeScreen() {
         </TouchableOpacity>
         <TouchableOpacity style={styles.tabItem}>
           <BarChart3 size={22} color={theme.colors.textMuted} strokeWidth={2} />
-          <Text style={styles.tabLabel}>Analytics</Text>
+          <Text style={styles.tabLabel}>Estatísticas</Text>
         </TouchableOpacity>
         <View style={styles.tabCenter} />
         <TouchableOpacity style={styles.tabItem}>
@@ -267,7 +330,7 @@ export default function HomeScreen() {
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.tabItem}
-          onPress={() => navigation.navigate('Profile')}
+          onPress={() => navigation.navigate("Profile")}
         >
           <User size={22} color={theme.colors.textMuted} strokeWidth={2} />
           <Text style={styles.tabLabel}>Perfil</Text>
@@ -277,7 +340,7 @@ export default function HomeScreen() {
       {/* Edit Food Modal */}
       <Modal visible={!!editState} transparent animationType="slide">
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
           style={styles.modalOverlay}
         >
           <TouchableOpacity
@@ -285,7 +348,9 @@ export default function HomeScreen() {
             activeOpacity={1}
             onPress={() => setEditState(null)}
           />
-          <View style={[styles.modalSheet, { paddingBottom: insets.bottom + 16 }]}>
+          <View
+            style={[styles.modalSheet, { paddingBottom: insets.bottom + 16 }]}
+          >
             <View style={styles.modalHandle} />
             <Text style={styles.modalTitle}>Editar Porção</Text>
             <Text style={styles.modalSubtitle}>{editState?.food.name}</Text>
@@ -294,8 +359,10 @@ export default function HomeScreen() {
               <TextInput
                 style={styles.gramInput}
                 keyboardType="numeric"
-                value={editState?.amount ?? ''}
-                onChangeText={v => setEditState(prev => prev ? { ...prev, amount: v } : null)}
+                value={editState?.amount ?? ""}
+                onChangeText={(v) =>
+                  setEditState((prev) => (prev ? { ...prev, amount: v } : null))
+                }
                 maxLength={4}
                 autoFocus
               />
@@ -305,13 +372,35 @@ export default function HomeScreen() {
             {editPreview && (
               <View style={styles.previewRow}>
                 {[
-                  { l: 'Calorias', v: editPreview.calories, u: 'kcal', c: theme.colors.calories },
-                  { l: 'Proteína', v: editPreview.protein,  u: 'g',    c: theme.colors.protein },
-                  { l: 'Carbs',    v: editPreview.carbs,    u: 'g',    c: theme.colors.carbs },
-                  { l: 'Gordura',  v: editPreview.fat,      u: 'g',    c: theme.colors.fat },
-                ].map(item => (
+                  {
+                    l: "Calorias",
+                    v: editPreview.calories,
+                    u: "kcal",
+                    c: theme.colors.calories,
+                  },
+                  {
+                    l: "Proteína",
+                    v: editPreview.protein,
+                    u: "g",
+                    c: theme.colors.protein,
+                  },
+                  {
+                    l: "Carbs",
+                    v: editPreview.carbs,
+                    u: "g",
+                    c: theme.colors.carbs,
+                  },
+                  {
+                    l: "Gordura",
+                    v: editPreview.fat,
+                    u: "g",
+                    c: theme.colors.fat,
+                  },
+                ].map((item) => (
                   <View key={item.l} style={styles.previewItem}>
-                    <Text style={[styles.previewValue, { color: item.c }]}>{item.v}</Text>
+                    <Text style={[styles.previewValue, { color: item.c }]}>
+                      {item.v}
+                    </Text>
                     <Text style={styles.previewUnit}>{item.u}</Text>
                     <Text style={styles.previewLabel}>{item.l}</Text>
                   </View>
@@ -320,7 +409,10 @@ export default function HomeScreen() {
             )}
 
             <View style={styles.modalActions}>
-              <TouchableOpacity style={styles.cancelBtn} onPress={() => setEditState(null)}>
+              <TouchableOpacity
+                style={styles.cancelBtn}
+                onPress={() => setEditState(null)}
+              >
                 <Text style={styles.cancelTxt}>Cancelar</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.confirmBtn} onPress={confirmEdit}>
@@ -348,14 +440,14 @@ const styles = StyleSheet.create({
 
   // ── Header ──
   topHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: theme.spacing.m,
   },
   greeting: {
     fontSize: theme.fontSize.xxl,
-    fontWeight: '800',
+    fontWeight: "800",
     color: theme.colors.text,
     letterSpacing: -0.5,
   },
@@ -371,8 +463,8 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surface,
     borderWidth: 1.5,
     borderColor: theme.colors.borderLight,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
 
   // ── Ring Card ──
@@ -380,16 +472,16 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surface,
     borderRadius: theme.borderRadius.xl,
     padding: theme.spacing.l,
-    alignItems: 'center',
+    alignItems: "center",
     marginBottom: theme.spacing.m,
     borderWidth: 1,
     borderColor: theme.colors.borderLight,
   },
   macroRow: {
-    flexDirection: 'row',
+    flexDirection: "row",
     marginTop: theme.spacing.l,
-    width: '100%',
-    alignItems: 'center',
+    width: "100%",
+    alignItems: "center",
   },
   macroDivider: {
     width: 1,
@@ -400,26 +492,26 @@ const styles = StyleSheet.create({
 
   // ── Section ──
   sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: theme.spacing.s,
     marginTop: 4,
   },
   sectionTitle: {
     fontSize: theme.fontSize.l,
-    fontWeight: '700',
+    fontWeight: "700",
     color: theme.colors.text,
   },
   sectionActionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 4,
   },
   sectionAction: {
     fontSize: theme.fontSize.s,
     color: theme.colors.primary,
-    fontWeight: '600',
+    fontWeight: "600",
   },
 
   // ── Meal Card ──
@@ -427,19 +519,19 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surface,
     borderRadius: theme.borderRadius.l,
     marginBottom: theme.spacing.m,
-    overflow: 'hidden',
+    overflow: "hidden",
     borderWidth: 1,
     borderColor: theme.colors.borderLight,
   },
   mealHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     padding: theme.spacing.m,
   },
   mealLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 12,
     flex: 1,
   },
@@ -447,12 +539,12 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: theme.borderRadius.m,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   mealTitle: {
     fontSize: theme.fontSize.m,
-    fontWeight: '700',
+    fontWeight: "700",
     color: theme.colors.text,
   },
   mealSubtitle: {
@@ -461,13 +553,13 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   mealRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 8,
   },
   calsBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 4,
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -475,14 +567,14 @@ const styles = StyleSheet.create({
   },
   calsBadgeText: {
     fontSize: theme.fontSize.xs,
-    fontWeight: '700',
+    fontWeight: "700",
   },
   addMealBtn: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
 
   // ── Food Items ──
@@ -492,9 +584,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.spacing.m,
   },
   foodRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     paddingVertical: 10,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.borderLight,
@@ -503,7 +595,7 @@ const styles = StyleSheet.create({
   foodName: {
     fontSize: theme.fontSize.m,
     color: theme.colors.text,
-    fontWeight: '500',
+    fontWeight: "500",
   },
   foodDetail: {
     fontSize: theme.fontSize.xs,
@@ -511,76 +603,78 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   foodRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 6,
     marginLeft: 8,
   },
   foodCals: {
     fontSize: theme.fontSize.s,
-    fontWeight: '700',
+    fontWeight: "700",
     color: theme.colors.text,
   },
   actionBtn: {
     width: 28,
     height: 28,
     borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
 
   // ── FAB ──
   fab: {
-    position: 'absolute',
-    alignSelf: 'center',
+    position: "absolute",
+    bottom: 0,
+    alignSelf: "center",
     width: 58,
     height: 58,
     borderRadius: 29,
     backgroundColor: theme.colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     shadowColor: theme.colors.primary,
     shadowOpacity: 0.6,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
     elevation: 10,
     zIndex: 10,
+    transform: [{ translateY: 70 }],
   },
 
   // ── Bottom Bar ──
   bottomBar: {
-    flexDirection: 'row',
+    flexDirection: "row",
     backgroundColor: theme.colors.surface,
     borderTopWidth: 1,
     borderTopColor: theme.colors.borderLight,
     paddingTop: 10,
     paddingHorizontal: theme.spacing.m,
-    alignItems: 'center',
+    alignItems: "center",
   },
   tabItem: {
     flex: 1,
-    alignItems: 'center',
+    alignItems: "center",
     gap: 3,
   },
   tabCenter: { width: 58 },
   tabLabel: {
     fontSize: 9,
     color: theme.colors.textMuted,
-    fontWeight: '600',
+    fontWeight: "600",
     letterSpacing: 0.3,
   },
   tabLabelActive: {
     fontSize: 9,
     color: theme.colors.primary,
-    fontWeight: '700',
+    fontWeight: "700",
     letterSpacing: 0.3,
   },
 
   // ── Edit Modal ──
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.7)',
-    justifyContent: 'flex-end',
+    backgroundColor: "rgba(0,0,0,0.7)",
+    justifyContent: "flex-end",
   },
   modalSheet: {
     backgroundColor: theme.colors.surface,
@@ -595,26 +689,26 @@ const styles = StyleSheet.create({
     height: 4,
     borderRadius: 2,
     backgroundColor: theme.colors.borderLight,
-    alignSelf: 'center',
+    alignSelf: "center",
     marginBottom: theme.spacing.m,
   },
   modalTitle: {
     fontSize: theme.fontSize.l,
-    fontWeight: '800',
+    fontWeight: "800",
     color: theme.colors.text,
-    textAlign: 'center',
+    textAlign: "center",
     marginBottom: 4,
   },
   modalSubtitle: {
     fontSize: theme.fontSize.s,
     color: theme.colors.textMuted,
-    textAlign: 'center',
+    textAlign: "center",
     marginBottom: theme.spacing.l,
   },
   gramRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
     marginBottom: theme.spacing.m,
     gap: 12,
   },
@@ -622,11 +716,11 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surfaceSelected,
     color: theme.colors.text,
     fontSize: 28,
-    fontWeight: '800',
+    fontWeight: "800",
     padding: theme.spacing.m,
     borderRadius: theme.borderRadius.m,
     width: 100,
-    textAlign: 'center',
+    textAlign: "center",
     borderWidth: 2,
     borderColor: theme.colors.primary,
   },
@@ -635,17 +729,17 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSize.l,
   },
   previewRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
+    flexDirection: "row",
+    justifyContent: "space-around",
     backgroundColor: theme.colors.surfaceSelected,
     borderRadius: theme.borderRadius.m,
     padding: theme.spacing.m,
     marginBottom: theme.spacing.l,
   },
-  previewItem: { alignItems: 'center' },
+  previewItem: { alignItems: "center" },
   previewValue: {
     fontSize: theme.fontSize.l,
-    fontWeight: '800',
+    fontWeight: "800",
   },
   previewUnit: {
     fontSize: 10,
@@ -658,27 +752,27 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   modalActions: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: 10,
   },
   cancelBtn: {
     flex: 1,
     padding: theme.spacing.m,
-    alignItems: 'center',
+    alignItems: "center",
     backgroundColor: theme.colors.surfaceSelected,
     borderRadius: theme.borderRadius.m,
   },
   cancelTxt: {
     color: theme.colors.textSecondary,
     fontSize: theme.fontSize.m,
-    fontWeight: '600',
+    fontWeight: "600",
   },
   confirmBtn: {
     flex: 2,
-    flexDirection: 'row',
+    flexDirection: "row",
     padding: theme.spacing.m,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     backgroundColor: theme.colors.primary,
     borderRadius: theme.borderRadius.m,
     shadowColor: theme.colors.primary,
@@ -688,8 +782,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   confirmTxt: {
-    color: '#fff',
+    color: "#fff",
     fontSize: theme.fontSize.m,
-    fontWeight: '700',
+    fontWeight: "700",
   },
 });

@@ -29,6 +29,7 @@ import {
   Salad,
 } from 'lucide-react-native';
 import { useNavigation, RouteProp, NavigationProp } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMacros, Food, MealKey, CustomMeal, MealIngredient } from '../context/MacrosContext';
 import { theme } from '../styles/theme';
 import { RootStackParamList } from '../../App';
@@ -68,6 +69,7 @@ const badge = StyleSheet.create({
 type MainTab = 'foods' | 'meals';
 
 export default function SearchFoodScreen({ route }: { route: SearchFoodScreenRouteProp }) {
+  const insets = useSafeAreaInsets();
   const {
     customFoods, customMeals,
     addFoodToMeal, addCustomMeal, updateCustomMeal, deleteCustomMeal,
@@ -381,6 +383,7 @@ export default function SearchFoodScreen({ route }: { route: SearchFoodScreenRou
             data={filteredFoods}
             keyExtractor={(item, i) => `${item.id}-${i}`}
             renderItem={renderFoodItem}
+            style={{ flex: 1 }}
             contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}
             ListEmptyComponent={
@@ -394,7 +397,7 @@ export default function SearchFoodScreen({ route }: { route: SearchFoodScreenRou
             }
           />
 
-          <View style={styles.bottomArea}>
+          <View style={[styles.bottomArea, { paddingBottom: insets.bottom + theme.spacing.m }]}>
             <TouchableOpacity
               style={styles.createBtn}
               onPress={() => navigation.navigate('AddCustom')}
@@ -414,6 +417,7 @@ export default function SearchFoodScreen({ route }: { route: SearchFoodScreenRou
             data={customMeals}
             keyExtractor={(item) => item.id}
             renderItem={renderMealItem}
+            style={{ flex: 1 }}
             contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}
             ListEmptyComponent={
@@ -427,7 +431,7 @@ export default function SearchFoodScreen({ route }: { route: SearchFoodScreenRou
             }
           />
 
-          <View style={styles.bottomArea}>
+          <View style={[styles.bottomArea, { paddingBottom: insets.bottom + theme.spacing.m }]}>
             <TouchableOpacity style={styles.createBtn} onPress={openCreateMeal}>
               <Plus size={18} color="#fff" strokeWidth={2.5} />
               <Text style={styles.createBtnText}>Criar Refeição</Text>
@@ -439,7 +443,7 @@ export default function SearchFoodScreen({ route }: { route: SearchFoodScreenRou
       {/* ── Modal: add food to daily meal ── */}
       <Modal visible={!!selectedFood} transparent animationType="slide">
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.modalOverlay}
         >
           <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={() => setSelectedFood(null)} />
@@ -624,7 +628,7 @@ export default function SearchFoodScreen({ route }: { route: SearchFoodScreenRou
         {/* ── Modal: gram picker for ingredient ── */}
         <Modal visible={!!addingIngredient} transparent animationType="fade">
           <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             style={styles.modalOverlay}
           >
             <TouchableOpacity
@@ -726,7 +730,7 @@ function EditFoodModal({ food, onClose, onSave }: EditFoodModalProps) {
   return (
     <Modal visible={!!food} transparent animationType="slide">
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.modalOverlay}
       >
         <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={onClose} />
@@ -987,10 +991,6 @@ const styles = StyleSheet.create({
 
   // ── Bottom Area ──
   bottomArea: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
     padding: theme.spacing.m,
     backgroundColor: theme.colors.background,
     borderTopWidth: 1,

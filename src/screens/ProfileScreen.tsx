@@ -145,8 +145,8 @@ export default function ProfileScreen() {
 
   return (
     <KeyboardAvoidingView
-      style={[styles.screen, { paddingBottom: insets.bottom }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={styles.screen}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
         style={styles.scroll}
@@ -303,7 +303,7 @@ export default function ProfileScreen() {
       </ScrollView>
 
       {/* Save Button */}
-      <View style={[styles.bottomAction, { paddingBottom: insets.bottom + 12 }]}>
+      <View style={[styles.bottomAction, { paddingBottom: Math.max(insets.bottom, 16) }]}>
         <TouchableOpacity
           style={[styles.saveBtn, saved && styles.saveBtnSaved]}
           onPress={handleSave}
