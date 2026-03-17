@@ -1,0 +1,8 @@
+npm error Missing script: "install"
+npm error
+npm error Did you mean this?
+npm error   npm uninstall # Remove a package
+npm error
+npm error To see a list of scripts, run:
+npm error   npm run
+npm error A complete log of this run can be found in: /home/luanr/.npm/_logs/2026-03-17T18_23_40_947Z-debug-0.log

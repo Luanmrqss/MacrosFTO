@@ -1,0 +1,23 @@
+total 36
+drwxr-xr-x. 1 luanr luanr  362 mar 17 15:24 .
+drwxr-xr-x. 1 luanr luanr  128 mar 17 13:30 ..
+drwxr-xr-x. 1 luanr luanr   52 mar 17 13:32 app
+-rw-r--r--. 1 luanr luanr  301 mar 17 13:36 app.json
+-rw-r--r--. 1 luanr luanr 1969 mar 17 14:05 App.tsx
+drwxr-xr-x. 1 luanr luanr   12 mar 17 13:32 assets
+-rw-r--r--. 1 luanr luanr  107 mar 17 13:36 babel.config.js
+drwxr-xr-x. 1 luanr luanr  202 mar 17 13:32 components
+drwxr-xr-x. 1 luanr luanr   16 mar 17 13:32 constants
+-rw-r--r--. 1 luanr luanr  237 out 26  1985 eslint.config.js
+drwxr-xr-x. 1 luanr luanr   42 mar 17 13:55 .expo
+-rw-r--r--. 1 luanr luanr  439 mar 17 13:55 .gitignore
+drwxr-xr-x. 1 luanr luanr  120 mar 17 13:32 hooks
+-rw-r--r--. 1 luanr luanr    0 mar 17 15:24 ls_output.txt
+drwxr-xr-x. 1 luanr luanr  158 mar 17 13:33 MacrosApp
+-rw-r--r--. 1 luanr luanr  305 mar 17 15:23 npm_output.log
+-rw-r--r--. 1 luanr luanr  796 mar 17 15:21 package.json
+-rw-r--r--. 1 luanr luanr 1741 out 26  1985 README.md
+drwxr-xr-x. 1 luanr luanr   32 mar 17 13:32 scripts
+drwxr-xr-x. 1 luanr luanr   76 mar 17 13:35 src
+-rw-r--r--. 1 luanr luanr  194 mar 17 13:55 tsconfig.json
+drwxr-xr-x. 1 luanr luanr   56 mar 17 13:32 .vscode
