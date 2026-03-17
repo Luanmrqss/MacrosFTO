@@ -299,18 +299,20 @@ export default function ProfileScreen() {
           )}
         </SectionCard>
 
-        <View style={{ height: 120 }} />
-      </ScrollView>
+        <View style={{ height: 20 }} />
 
-      {/* Save Button */}
-      <View style={[styles.bottomAction, { paddingBottom: Math.max(insets.bottom, 16) }]}>
-        <TouchableOpacity
-          style={[styles.saveBtn, saved && styles.saveBtnSaved]}
-          onPress={handleSave}
-        >
-          <Text style={styles.saveBtnText}>{saved ? '✅ Salvo!' : 'Salvar Perfil & Metas'}</Text>
-        </TouchableOpacity>
-      </View>
+        {/* Save Button moved inside ScrollView */}
+        <View style={styles.inlineAction}>
+          <TouchableOpacity
+            style={[styles.saveBtn, saved && styles.saveBtnSaved]}
+            onPress={handleSave}
+          >
+            <Text style={styles.saveBtnText}>{saved ? '✅ Salvo!' : 'Salvar Perfil & Metas'}</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={{ height: 20 }} />
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
@@ -675,12 +677,9 @@ const styles = StyleSheet.create({
   },
 
   // Bottom
-  bottomAction: {
+  inlineAction: {
     paddingHorizontal: theme.spacing.m,
-    paddingTop: theme.spacing.m,
-    backgroundColor: theme.colors.background,
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.borderLight,
+    marginBottom: theme.spacing.m,
   },
   saveBtn: {
     backgroundColor: theme.colors.primary,

@@ -240,7 +240,7 @@ export default function HomeScreen() {
           </View>
           <TouchableOpacity
             style={styles.avatar}
-            onPress={() => navigation.navigate("Profile")}
+            onPress={() => navigation.navigate("ProfileTab")}
           >
             <User
               size={20}
@@ -288,7 +288,7 @@ export default function HomeScreen() {
           <Text style={styles.sectionTitle}>Minhas Refeições</Text>
           <TouchableOpacity
             style={styles.sectionActionBtn}
-            onPress={() => navigation.navigate("Profile")}
+            onPress={() => navigation.navigate("ProfileTab")}
           >
             <User size={13} color={theme.colors.primary} strokeWidth={2.5} />
             <Text style={styles.sectionAction}>Perfil</Text>
@@ -297,45 +297,8 @@ export default function HomeScreen() {
 
         {MEAL_META.map(renderMealCard)}
 
-        <View style={{ height: insets.bottom + 100 }} />
+        <View style={{ height: insets.bottom + 20 }} />
       </ScrollView>
-
-      {/* FAB */}
-      <TouchableOpacity
-        style={[styles.fab, { bottom: insets.bottom + 76 }]}
-        onPress={() =>
-          navigation.navigate("Search", {
-            mealKey: "breakfast",
-            mealName: "Refeição",
-          })
-        }
-      >
-        <Plus size={28} color="#fff" strokeWidth={2.5} />
-      </TouchableOpacity>
-
-      {/* Bottom Tab Bar */}
-      <View style={[styles.bottomBar, { paddingBottom: insets.bottom + 4 }]}>
-        <TouchableOpacity style={styles.tabItem}>
-          <Home size={22} color={theme.colors.primary} strokeWidth={2.5} />
-          <Text style={styles.tabLabelActive}>Home</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.tabItem}>
-          <BarChart3 size={22} color={theme.colors.textMuted} strokeWidth={2} />
-          <Text style={styles.tabLabel}>Estatísticas</Text>
-        </TouchableOpacity>
-        <View style={styles.tabCenter} />
-        <TouchableOpacity style={styles.tabItem}>
-          <Library size={22} color={theme.colors.textMuted} strokeWidth={2} />
-          <Text style={styles.tabLabel}>Biblioteca</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.tabItem}
-          onPress={() => navigation.navigate("Profile")}
-        >
-          <User size={22} color={theme.colors.textMuted} strokeWidth={2} />
-          <Text style={styles.tabLabel}>Perfil</Text>
-        </TouchableOpacity>
-      </View>
 
       {/* Edit Food Modal */}
       <Modal visible={!!editState} transparent animationType="slide">
@@ -619,55 +582,6 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     alignItems: "center",
     justifyContent: "center",
-  },
-
-  // ── FAB ──
-  fab: {
-    position: "absolute",
-    bottom: 0,
-    alignSelf: "center",
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    backgroundColor: theme.colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: theme.colors.primary,
-    shadowOpacity: 0.6,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 10,
-    zIndex: 10,
-    transform: [{ translateY: 70 }],
-  },
-
-  // ── Bottom Bar ──
-  bottomBar: {
-    flexDirection: "row",
-    backgroundColor: theme.colors.surface,
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.borderLight,
-    paddingTop: 10,
-    paddingHorizontal: theme.spacing.m,
-    alignItems: "center",
-  },
-  tabItem: {
-    flex: 1,
-    alignItems: "center",
-    gap: 3,
-  },
-  tabCenter: { width: 58 },
-  tabLabel: {
-    fontSize: 9,
-    color: theme.colors.textMuted,
-    fontWeight: "600",
-    letterSpacing: 0.3,
-  },
-  tabLabelActive: {
-    fontSize: 9,
-    color: theme.colors.primary,
-    fontWeight: "700",
-    letterSpacing: 0.3,
   },
 
   // ── Edit Modal ──
