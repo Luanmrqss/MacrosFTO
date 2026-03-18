@@ -8,6 +8,7 @@ export interface Food {
   protein: number;  // per 100g
   carbs: number;    // per 100g
   fat: number;      // per 100g
+  image?: string;   // optional image URL
 }
 
 export interface EatenFood extends Food {
@@ -55,10 +56,19 @@ export interface Meals {
   snacks: EatenFood[];
 }
 
+export interface MealInfo {
+  name: string;
+  color: string;
+}
+
+export type MealMetadata = Record<MealKey, MealInfo>;
+
 interface MacrosContextType {
   targets: Targets;
   setTargets: (t: Targets) => Promise<void>;
   meals: Meals;
+  mealMetadata: MealMetadata;
+  updateMealMetadata: (key: MealKey, info: MealInfo) => Promise<void>;
   customFoods: Food[];
   customMeals: CustomMeal[];
   addFoodToMeal: (mealKey: MealKey, food: Food, amountGrams: number) => void;
@@ -97,6 +107,13 @@ const DEFAULT_MEALS: Meals = {
   snacks: [],
 };
 
+const DEFAULT_MEAL_METADATA: MealMetadata = {
+  breakfast: { name: 'Café da Manhã', color: '#4ADE80' }, // theme.colors.protein
+  lunch: { name: 'Almoço', color: '#60A5FA' },             // theme.colors.carbs
+  dinner: { name: 'Jantar', color: '#8FAEEB' },            // theme.colors.secondary
+  snacks: { name: 'Lanches', color: '#FBBF24' },           // theme.colors.fat
+};
+
 interface Props {
   children: ReactNode;
 }
@@ -106,6 +123,7 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
   const [meals, setMeals] = useState<Meals>(DEFAULT_MEALS);
   const [customFoods, setCustomFoods] = useState<Food[]>([]);
   const [customMeals, setCustomMeals] = useState<CustomMeal[]>([]);
+  const [mealMetadata, setMealMetadata] = useState<MealMetadata>(DEFAULT_MEAL_METADATA);
   const [isLoading, setIsLoading] = useState(true);
   const [currentDate] = useState(new Date().toISOString().split('T')[0]);
 
@@ -131,6 +149,9 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
       } else {
         setMeals(DEFAULT_MEALS);
       }
+
+      const storedMeta = await AsyncStorage.getItem('meal_metadata');
+      if (storedMeta) setMealMetadata(JSON.parse(storedMeta));
     } catch (e) {
       console.error('Failed to load data', e);
     }
@@ -152,6 +173,16 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
       await AsyncStorage.setItem('user_targets', JSON.stringify(newTargets));
     } catch (e) {
       console.error('Failed to save targets', e);
+    }
+  };
+
+  const updateMealMetadata = async (key: MealKey, info: MealInfo) => {
+    const newMeta = { ...mealMetadata, [key]: info };
+    setMealMetadata(newMeta);
+    try {
+      await AsyncStorage.setItem('meal_metadata', JSON.stringify(newMeta));
+    } catch (e) {
+      console.error('Failed to save meal metadata', e);
     }
   };
 
@@ -272,6 +303,8 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
         addCustomMeal,
         updateCustomMeal,
         deleteCustomMeal,
+        mealMetadata,
+        updateMealMetadata,
         isLoading,
       }}
     >

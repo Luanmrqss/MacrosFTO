@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { NavigationProp, useNavigation } from "@react-navigation/native";
 import {
   BarChart3,
@@ -14,7 +15,7 @@ import {
   User,
   UtensilsCrossed,
 } from "lucide-react-native";
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
@@ -31,20 +32,15 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RootStackParamList } from "../../App";
 import CalorieRing from "../components/CalorieRing";
 import MacroChip from "../components/MacroChip";
-import { EatenFood, MealKey, useMacros } from "../context/MacrosContext";
+import { EatenFood, MealKey, useMacros, MealInfo } from "../context/MacrosContext";
 import { theme } from "../styles/theme";
 
-const MEAL_META: {
-  key: MealKey;
-  name: string;
-  Icon: React.ComponentType<any>;
-  color: string;
-}[] = [
-  { key: "breakfast", name: "Café da Manhã", Icon: Sunset, color: theme.colors.protein },
-  { key: "lunch", name: "Almoço", Icon: UtensilsCrossed, color: theme.colors.carbs },
-  { key: "dinner", name: "Jantar", Icon: Moon, color: theme.colors.secondary },
-  { key: "snacks", name: "Lanches", Icon: Cookie, color: theme.colors.fat },
-];
+const MEAL_ICONS: Record<MealKey, React.ComponentType<any>> = {
+  breakfast: Sunset,
+  lunch: UtensilsCrossed,
+  dinner: Moon,
+  snacks: Cookie,
+};
 
 interface EditState {
   food: EatenFood;
@@ -53,11 +49,49 @@ interface EditState {
 }
 
 export default function HomeScreen() {
-  const { targets, meals, removeFoodFromMeal, updateFoodInMeal } = useMacros();
+  const { 
+    targets, 
+    meals, 
+    removeFoodFromMeal, 
+    updateFoodInMeal, 
+    mealMetadata,
+    updateMealMetadata 
+  } = useMacros();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
 
   const [editState, setEditState] = useState<EditState | null>(null);
+  const [mealEditKey, setMealEditKey] = useState<MealKey | null>(null);
+  const [tempMealTitle, setTempMealTitle] = useState("");
+  const [tempMealColor, setTempMealColor] = useState("");
+  const [userName, setUserName] = useState("Usuário");
+
+  useEffect(() => {
+    const unsubscribe = navigation.addListener("focus", () => {
+      loadProfileName();
+    });
+    return unsubscribe;
+  }, [navigation]);
+
+  const loadProfileName = async () => {
+    try {
+      const stored = await AsyncStorage.getItem("user_profile");
+      if (stored) {
+        const data = JSON.parse(stored);
+        if (data.name) setUserName(data.name);
+      }
+    } catch (e) {
+      console.error("Home: failed to load profile name", e);
+    }
+  };
+
+  const getInitials = (name: string) => {
+    const parts = name.trim().split(/\s+/);
+    if (parts.length === 0 || !parts[0]) return "??";
+    const first = parts[0][0];
+    const last = parts.length > 1 ? parts[parts.length - 1][0] : "";
+    return (first + last).toUpperCase();
+  };
 
   const totals = React.useMemo(() => {
     let cals = 0,
@@ -96,13 +130,32 @@ export default function HomeScreen() {
     setEditState(null);
   };
 
-  const renderMealCard = (meta: (typeof MEAL_META)[0]) => {
-    const mealFoods: EatenFood[] = meals[meta.key] || [];
+  const openMealEdit = (key: MealKey) => {
+    const meta = mealMetadata[key];
+    setMealEditKey(key);
+    setTempMealTitle(meta.name);
+    setTempMealColor(meta.color);
+  };
+
+  const confirmMealEdit = () => {
+    if (!mealEditKey) return;
+    updateMealMetadata(mealEditKey, { name: tempMealTitle, color: tempMealColor });
+    setMealEditKey(null);
+  };
+
+  const renderMealCard = (key: MealKey) => {
+    const meta = mealMetadata[key];
+    const mealFoods: EatenFood[] = meals[key] || [];
     const mealCals = mealFoods.reduce((sum, f) => sum + (f.calories || 0), 0);
-    const MealIcon = meta.Icon;
+    const MealIcon = MEAL_ICONS[key];
 
     return (
-      <View key={meta.key} style={styles.mealCard}>
+      <TouchableOpacity 
+        key={key} 
+        style={styles.mealCard}
+        onLongPress={() => openMealEdit(key)}
+        activeOpacity={0.9}
+      >
         {/* Meal Header */}
         <View style={styles.mealHeader}>
           <View style={styles.mealLeft}>
@@ -141,7 +194,7 @@ export default function HomeScreen() {
               style={[styles.addMealBtn, { backgroundColor: meta.color }]}
               onPress={() =>
                 navigation.navigate("Search", {
-                  mealKey: meta.key,
+                  mealKey: key,
                   mealName: meta.name,
                 })
               }
@@ -177,7 +230,7 @@ export default function HomeScreen() {
                       styles.actionBtn,
                       { backgroundColor: meta.color + "22" },
                     ]}
-                    onPress={() => openEdit(food, meta.key)}
+                    onPress={() => openEdit(food, key)}
                   >
                     <Pencil size={13} color={meta.color} strokeWidth={2} />
                   </TouchableOpacity>
@@ -187,7 +240,7 @@ export default function HomeScreen() {
                       styles.actionBtn,
                       { backgroundColor: theme.colors.error + "22" },
                     ]}
-                    onPress={() => removeFoodFromMeal(meta.key, food.id)}
+                    onPress={() => removeFoodFromMeal(key, food.id)}
                   >
                     <Trash2
                       size={13}
@@ -200,7 +253,7 @@ export default function HomeScreen() {
             ))}
           </View>
         )}
-      </View>
+      </TouchableOpacity>
     );
   };
 
@@ -242,11 +295,7 @@ export default function HomeScreen() {
             style={styles.avatar}
             onPress={() => navigation.navigate("ProfileTab")}
           >
-            <User
-              size={20}
-              color={theme.colors.background}
-              strokeWidth={2.5}
-            />
+            <Text style={styles.avatarText}>{getInitials(userName)}</Text>
           </TouchableOpacity>
         </View>
 
@@ -293,7 +342,7 @@ export default function HomeScreen() {
           </TouchableOpacity>
         </View>
 
-        {MEAL_META.map(renderMealCard)}
+        {Object.keys(mealMetadata).map((key) => renderMealCard(key as MealKey))}
 
         <View style={{ height: insets.bottom + 20 }} />
       </ScrollView>
@@ -384,6 +433,77 @@ export default function HomeScreen() {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+
+      {/* Edit Meal Info Modal */}
+      <Modal visible={!!mealEditKey} transparent animationType="slide">
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={styles.modalOverlay}
+        >
+          <TouchableOpacity
+            style={{ flex: 1 }}
+            activeOpacity={1}
+            onPress={() => setMealEditKey(null)}
+          />
+          <View
+            style={[styles.modalSheet, { paddingBottom: insets.bottom + 16 }]}
+          >
+            <View style={styles.modalHandle} />
+            <Text style={styles.modalTitle}>Editar Refeição</Text>
+            <Text style={styles.modalSubtitle}>Nome e Cor</Text>
+
+            <View style={styles.editFieldRow}>
+              <Text style={styles.editLabel}>NOME</Text>
+              <TextInput
+                style={styles.editInput}
+                value={tempMealTitle}
+                onChangeText={setTempMealTitle}
+                placeholder="Ex: Café da Manhã"
+                placeholderTextColor={theme.colors.textMuted}
+              />
+            </View>
+
+            <Text style={styles.editLabel}>COR DE DESTAQUE</Text>
+            <View style={styles.colorPalette}>
+              {[
+                theme.colors.protein,
+                theme.colors.carbs,
+                theme.colors.calories,
+                theme.colors.fat,
+                theme.colors.secondary,
+                theme.colors.primary,
+                "#F472B6", // Pink
+                "#A78BFA", // Violet
+              ].map((color) => (
+                <TouchableOpacity
+                  key={color}
+                  style={[
+                    styles.colorCircle,
+                    { backgroundColor: color },
+                    tempMealColor === color && styles.colorCircleActive,
+                  ]}
+                  onPress={() => setTempMealColor(color)}
+                >
+                  {tempMealColor === color && <Check size={14} color="#fff" />}
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={styles.cancelBtn}
+                onPress={() => setMealEditKey(null)}
+              >
+                <Text style={styles.cancelTxt}>Cancelar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.confirmBtn} onPress={confirmMealEdit}>
+                <Check size={16} color="#fff" strokeWidth={2.5} />
+                <Text style={styles.confirmTxt}>Salvar</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </View>
   );
 }
@@ -424,6 +544,11 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.primary,
     alignItems: "center",
     justifyContent: "center",
+  },
+  avatarText: {
+    color: theme.colors.background,
+    fontSize: 16,
+    fontWeight: "800",
   },
 
   // ── Ring Card ──
@@ -693,5 +818,45 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontSize: theme.fontSize.m,
     fontWeight: "700",
+  },
+  // ── Meal Edit Fields ──
+  editFieldRow: {
+    marginBottom: theme.spacing.m,
+  },
+  editLabel: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: theme.colors.textMuted,
+    letterSpacing: 1.2,
+    marginBottom: 6,
+  },
+  editInput: {
+    backgroundColor: theme.colors.surfaceSelected,
+    color: theme.colors.text,
+    fontSize: theme.fontSize.m,
+    borderRadius: theme.borderRadius.m,
+    paddingHorizontal: theme.spacing.m,
+    paddingVertical: 12,
+    borderWidth: 1.5,
+    borderColor: theme.colors.borderLight,
+  },
+  colorPalette: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 12,
+    marginBottom: theme.spacing.xl,
+    marginTop: 8,
+  },
+  colorCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 2,
+    borderColor: "transparent",
+  },
+  colorCircleActive: {
+    borderColor: "#fff",
   },
 });

@@ -11,7 +11,7 @@ import React from "react";
 import { StyleSheet, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import { MacrosProvider } from "./src/context/MacrosContext";
+import { MacrosProvider, Food } from "./src/context/MacrosContext";
 import AddCustomFoodScreen from "./src/screens/AddCustomFoodScreen";
 import EditProfileScreen from "./src/screens/EditProfileScreen";
 import HomeScreen from "./src/screens/HomeScreen";
@@ -27,7 +27,7 @@ export type RootStackParamList = {
   Stats: undefined;
   Library: undefined;
   ProfileTab: undefined;
-  Search: { mealName: string; mealKey: string };
+  Search: { mealName?: string; mealKey?: string; preSelectedFood?: Food };
   AddCustom: undefined;
   ProfileTabScreen: undefined;
   EditProfile: undefined;

@@ -1,4 +1,6 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
+import { searchOpenFoodFacts } from '../services/openFoodFacts';
+import { staticFoodDatabase } from '../services/foodDatabase';
 import {
   View,
   Text,
@@ -12,6 +14,7 @@ import {
   Alert,
   ScrollView,
   Animated,
+  ActivityIndicator,
 } from 'react-native';
 import {
   Search,
@@ -27,10 +30,12 @@ import {
   Minus,
   BookOpen,
   Salad,
+  Globe,
 } from 'lucide-react-native';
 import { useNavigation, RouteProp, NavigationProp } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMacros, Food, MealKey, CustomMeal, MealIngredient } from '../context/MacrosContext';
+import { getDominantColor } from '../utils/foodUtils';
 import { theme } from '../styles/theme';
 import { RootStackParamList } from '../../App';
 
@@ -95,7 +100,34 @@ export default function SearchFoodScreen({ route }: { route: SearchFoodScreenRou
   const [addingIngredient, setAddingIngredient] = useState<Food | null>(null);
   const [ingGrams, setIngGrams] = useState('100');
 
-  const filteredFoods = customFoods.filter(f =>
+  const [apiResults, setApiResults] = useState<Food[]>([]);
+  const [isSearchingApi, setIsSearchingApi] = useState(false);
+
+  useEffect(() => {
+    if (route.params?.preSelectedFood) {
+      setSelectedFood(route.params.preSelectedFood);
+      setGramAmount('100');
+    }
+  }, [route.params?.preSelectedFood]);
+
+  useEffect(() => {
+    const delayDebounceFn = setTimeout(async () => {
+      if (query.trim().length >= 3) {
+        setIsSearchingApi(true);
+        const results = await searchOpenFoodFacts(query);
+        setApiResults(results);
+        setIsSearchingApi(false);
+      } else {
+        setApiResults([]);
+      }
+    }, 500);
+    return () => clearTimeout(delayDebounceFn);
+  }, [query]);
+
+  const filteredFoods = [
+    ...customFoods,
+    ...staticFoodDatabase.filter(f => !customFoods.some(cf => cf.name === f.name))
+  ].filter(f =>
     f.name.toLowerCase().includes(query.toLowerCase())
   );
 
@@ -240,50 +272,65 @@ export default function SearchFoodScreen({ route }: { route: SearchFoodScreenRou
 
   // ─────────────────── Render ───────────────────
 
-  const renderFoodItem = ({ item }: { item: Food }) => (
-    <TouchableOpacity
-      style={styles.foodCard}
-      onPress={() => openAddFood(item)}
-      activeOpacity={0.75}
-    >
-      <View style={styles.foodCardContent}>
-        <View style={styles.foodIconBg}>
-          <Apple size={16} color={theme.colors.primary} strokeWidth={2.5} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.foodName}>{item.name}</Text>
-          <Text style={styles.foodSub}>100g • {item.calories} kcal</Text>
-          <View style={styles.macroBadgeRow}>
-            <MacroBadge label="P" value={item.protein} color={theme.colors.protein} />
-            <MacroBadge label="C" value={item.carbs}   color={theme.colors.carbs} />
-            <MacroBadge label="G" value={item.fat}     color={theme.colors.fat} />
+  const renderFoodItem = ({ item }: { item: Food }) => {
+    const isCustom = customFoods.some(f => f.id === item.id);
+    const isApi = item.id?.startsWith('off-');
+    const isStatic = item.id?.startsWith('st-');
+    const dominantColor = getDominantColor(item);
+
+    return (
+      <TouchableOpacity
+        style={[styles.foodCard, { borderLeftColor: dominantColor, borderLeftWidth: 4 }]}
+        onPress={() => openAddFood(item)}
+        activeOpacity={0.75}
+      >
+        <View style={styles.foodCardContent}>
+          <View style={[styles.foodIconBg, isApi && { backgroundColor: theme.colors.surfaceElevated }]}>
+            {isApi ? (
+               <Globe size={16} color={theme.colors.textMuted} strokeWidth={2.5} />
+            ) : (
+               <Apple size={16} color={theme.colors.primary} strokeWidth={2.5} />
+            )}
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.foodName}>{item.name}</Text>
+            <Text style={styles.foodSub}>100g • {item.calories} kcal</Text>
+            <View style={styles.macroBadgeRow}>
+              <MacroBadge label="P" value={item.protein} color={theme.colors.protein} />
+              <MacroBadge label="C" value={item.carbs}   color={theme.colors.carbs} />
+              <MacroBadge label="G" value={item.fat}     color={theme.colors.fat} />
+            </View>
+          </View>
+          <View style={styles.foodActions}>
+            {isCustom && (
+              <>
+                <TouchableOpacity
+                  style={styles.iconBtn}
+                  onPress={() => openEditFood(item)}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <Pencil size={14} color={theme.colors.textMuted} strokeWidth={2} />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.iconBtn, { backgroundColor: theme.colors.error + '22' }]}
+                  onPress={() => confirmDeleteFood(item)}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <Trash2 size={14} color={theme.colors.error} strokeWidth={2} />
+                </TouchableOpacity>
+              </>
+            )}
+            <TouchableOpacity
+              style={styles.quickAddBtn}
+              onPress={() => openAddFood(item)}
+            >
+              <Plus size={18} color={theme.colors.primary} strokeWidth={2.5} />
+            </TouchableOpacity>
           </View>
         </View>
-        <View style={styles.foodActions}>
-          <TouchableOpacity
-            style={styles.iconBtn}
-            onPress={() => openEditFood(item)}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <Pencil size={14} color={theme.colors.textMuted} strokeWidth={2} />
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.iconBtn, { backgroundColor: theme.colors.error + '22' }]}
-            onPress={() => confirmDeleteFood(item)}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <Trash2 size={14} color={theme.colors.error} strokeWidth={2} />
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.quickAddBtn}
-            onPress={() => openAddFood(item)}
-          >
-            <Plus size={18} color={theme.colors.primary} strokeWidth={2.5} />
-          </TouchableOpacity>
-        </View>
-      </View>
-    </TouchableOpacity>
-  );
+      </TouchableOpacity>
+    );
+  };
 
   const renderMealItem = ({ item }: { item: CustomMeal }) => (
     <View style={styles.mealCard}>
@@ -375,17 +422,30 @@ export default function SearchFoodScreen({ route }: { route: SearchFoodScreenRou
             )}
           </View>
 
-          {filteredFoods.length > 0 && (
-            <Text style={styles.listSection}>MINHA BIBLIOTECA</Text>
+          {isSearchingApi && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 10, gap: 8 }}>
+              <ActivityIndicator size="small" color={theme.colors.primary} />
+              <Text style={{ color: theme.colors.textMuted, fontSize: 12 }}>Buscando na web...</Text>
+            </View>
           )}
 
           <FlatList
-            data={filteredFoods}
+            data={[...filteredFoods, ...apiResults]}
             keyExtractor={(item, i) => `${item.id}-${i}`}
             renderItem={renderFoodItem}
             style={{ flex: 1 }}
             contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}
+            ListHeaderComponent={() => (
+              <>
+                {filteredFoods.length > 0 && (
+                  <Text style={styles.listSection}>BIBLIOTECA LOCAL</Text>
+                )}
+              </>
+            )}
+            ListFooterComponent={() => (
+               <View style={{ height: 100 }} />
+            )}
             ListEmptyComponent={
               <View style={styles.emptyState}>
                 <Apple size={48} color={theme.colors.borderLight} strokeWidth={1.5} />

@@ -1,39 +1,39 @@
 export const theme = {
   colors: {
     // Backgrounds
-    background: '#12121E',
-    surface: '#1E1E2D',
-    surfaceElevated: '#252538',
-    surfaceSelected: '#2E2E42',
-    surfaceBorder: '#35354A',
+    background: "#12121E",
+    surface: "#1E1E2D",
+    surfaceElevated: "#252538",
+    surfaceSelected: "#2E2E42",
+    surfaceBorder: "#35354A",
 
     // Accents
-    primary: '#B8A1E6',       // soft lavender (matches FAB/JD circle)
-    primaryLight: '#D1C4E9',
-    primaryGlow: 'rgba(184, 161, 230, 0.2)',
-    secondary: '#8FAEEB',     // soft blue (calorie ring)
-    accent: '#F472B6',        // pink
+    primary: "#B8A1E6", // soft lavender (matches FAB/JD circle)
+    primaryLight: "#D1C4E9",
+    primaryGlow: "rgba(184, 161, 230, 0.2)",
+    secondary: "#8FAEEB", // soft blue (calorie ring)
+    accent: "#F472B6", // pink
 
     // Status / Macros
-    calories: '#8FAEEB',      // matches secondary (calorie ring)
-    protein: '#B8A1E6',       // soft lavender (matches primary)
-    carbs: '#F7B29F',         // peach/orange
-    fat: '#A5D6A7',           // mint green
+    calories: '#F97316',      // orange
+    protein: '#4ADE80',       // green
+    carbs: '#60A5FA',         // blue
+    fat: '#FBBF24',           // yellow (orange-yellow)
 
     // Text
-    text: '#FFFFFF',
-    textSecondary: '#8B8B9E',
-    textMuted: '#5C5C70',
+    text: "#FFFFFF",
+    textSecondary: "#8B8B9E",
+    textMuted: "#5C5C70",
 
     // Misc
-    error: '#F87171',
-    border: '#1E1E2D',
-    borderLight: '#2D2D42',
-    success: '#A5D6A7',
+    error: "#F87171",
+    border: "#1E1E2D",
+    borderLight: "#2D2D42",
+    success: "#A5D6A7",
 
     // Gradients helpers
-    gradientStart: '#B8A1E6',
-    gradientEnd: '#8FAEEB',
+    gradientStart: "#B8A1E6",
+    gradientEnd: "#8FAEEB",
   },
   spacing: {
     xs: 4,
