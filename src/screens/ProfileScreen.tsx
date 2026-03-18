@@ -397,9 +397,10 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.xl,
   },
   headerTitle: {
-    fontSize: 24,
+    fontSize: theme.fontSize.xxl,
     fontWeight: "800",
     color: theme.colors.text,
+    letterSpacing: -0.5,
   },
   settingsBtn: {
     padding: 8,

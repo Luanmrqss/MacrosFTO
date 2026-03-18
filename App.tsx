@@ -15,7 +15,7 @@ import { MacrosProvider, Food } from "./src/context/MacrosContext";
 import AddCustomFoodScreen from "./src/screens/AddCustomFoodScreen";
 import EditProfileScreen from "./src/screens/EditProfileScreen";
 import HomeScreen from "./src/screens/HomeScreen";
-import LibraryScreen from "./src/screens/LibraryScreen";
+
 import ProfileScreen from "./src/screens/ProfileScreen";
 import SearchFoodScreen from "./src/screens/SearchFoodScreen";
 import StatsScreen from "./src/screens/StatsScreen";
@@ -78,40 +78,18 @@ function MainTabs() {
         }}
       />
 
-      {/* Botão Central de Adicionar */}
-      <Tab.Screen
-        name="PlusButton"
-        component={HomeScreen} // Apenas placeholder, o listener vai abrir a Busca
-        options={({ navigation }) => ({
-          tabBarLabel: "",
-          tabBarIcon: () => (
-            <View style={styles.fabContainer}>
-              <View style={styles.fab}>
-                <Plus size={28} color="#fff" strokeWidth={2.5} />
-              </View>
-            </View>
-          ),
-        })}
-        listeners={({ navigation }) => ({
-          tabPress: (e) => {
-            e.preventDefault();
-            navigation.navigate("Search", {
-              mealKey: "breakfast",
-              mealName: "Refeição",
-            });
-          },
-        })}
-      />
+
 
       <Tab.Screen
         name="Library"
-        component={LibraryScreen}
+        component={SearchFoodScreen}
         options={{
           tabBarLabel: "Biblioteca",
           tabBarIcon: ({ color, size }) => (
             <Library size={size} color={color} strokeWidth={2} />
           ),
         }}
+        initialParams={{ mealKey: 'breakfast', mealName: 'Refeição' }}
       />
       <Tab.Screen
         name="ProfileTab"
@@ -195,32 +173,4 @@ export default function App() {
   );
 }
 
-const styles = StyleSheet.create({
-  fabContainer: {
-    position: "absolute",
-    bottom: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    zIndex: 10,
-  },
-  fab: {
-    position: "absolute",
-    alignSelf: "center",
 
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-
-    bottom: -20,
-
-    backgroundColor: theme.colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-
-    elevation: 6,
-    shadowColor: "#000",
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 3 },
-  },
-});

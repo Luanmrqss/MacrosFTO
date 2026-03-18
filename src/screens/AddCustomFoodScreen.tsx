@@ -6,7 +6,6 @@ import {
   TextInput,
   ScrollView,
   TouchableOpacity,
-  Alert,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
@@ -107,7 +106,7 @@ const fieldStyles = StyleSheet.create({
 
 export default function AddCustomFoodScreen() {
   const insets = useSafeAreaInsets();
-  const { addCustomFood } = useMacros();
+  const { addCustomFood, showAlert } = useMacros();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
 
   const [name, setName]       = useState('');
@@ -124,7 +123,7 @@ export default function AddCustomFoodScreen() {
 
   const handleSave = () => {
     if (!name.trim()) {
-      Alert.alert('Campo obrigatório', 'Por favor, insira o nome do alimento.');
+      showAlert('Campo obrigatório', 'Por favor, insira o nome do alimento.', 'warning');
       return;
     }
     addCustomFood({
@@ -134,7 +133,7 @@ export default function AddCustomFoodScreen() {
       carbs:    parseFloat(carbs)   || 0,
       fat:      parseFloat(fat)     || 0,
     });
-    Alert.alert('✅ Salvo!', `${name.trim()} foi adicionado à sua biblioteca.`);
+    showAlert('✅ Salvo!', `${name.trim()} foi adicionado à sua biblioteca.`, 'success');
     navigation.goBack();
   };
 

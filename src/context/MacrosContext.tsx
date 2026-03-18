@@ -1,5 +1,6 @@
 import React, { createContext, useState, useEffect, useContext, ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import CustomAlert, { AlertType } from '../components/CustomAlert';
 
 export interface Food {
   id?: string;
@@ -82,6 +83,7 @@ interface MacrosContextType {
   deleteCustomMeal: (id: string) => Promise<void>;
   exportData: () => Promise<string>;
   importData: (json: string) => Promise<boolean>;
+  showAlert: (title: string, message: string, type?: AlertType, buttons?: any[]) => void;
   isLoading: boolean;
 }
 
@@ -128,6 +130,19 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
   const [mealMetadata, setMealMetadata] = useState<MealMetadata>(DEFAULT_MEAL_METADATA);
   const [isLoading, setIsLoading] = useState(true);
   const [currentDate] = useState(new Date().toISOString().split('T')[0]);
+
+  // Alert State
+  const [alertConfig, setAlertConfig] = useState<{
+    visible: boolean;
+    title: string;
+    message: string;
+    type?: AlertType;
+    buttons?: any[];
+  }>({
+    visible: false,
+    title: '',
+    message: '',
+  });
 
   useEffect(() => {
     loadData();
@@ -314,6 +329,20 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
     }
   };
 
+  const showAlert = (title: string, message: string, type: AlertType = 'info', buttons?: any[]) => {
+    setAlertConfig({
+      visible: true,
+      title,
+      message,
+      type,
+      buttons,
+    });
+  };
+
+  const closeAlert = () => {
+    setAlertConfig(prev => ({ ...prev, visible: false }));
+  };
+
   return (
     <MacrosContext.Provider
       value={{
@@ -335,10 +364,19 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
         deleteCustomMeal,
         exportData,
         importData,
+        showAlert,
         isLoading,
       }}
     >
       {children}
+      <CustomAlert
+        visible={alertConfig.visible}
+        title={alertConfig.title}
+        message={alertConfig.message}
+        type={alertConfig.type}
+        buttons={alertConfig.buttons}
+        onClose={closeAlert}
+      />
     </MacrosContext.Provider>
   );
 };

@@ -6,7 +6,6 @@ import {
   ScrollView,
   TextInput,
   TouchableOpacity,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Modal,
@@ -78,7 +77,7 @@ function calculateMifflinStJeor(profile: ProfileData): number | null {
 
 export default function EditProfileScreen() {
   const insets = useSafeAreaInsets();
-  const { setTargets, exportData, importData } = useMacros();
+  const { setTargets, exportData, importData, showAlert } = useMacros();
   
   const [profile, setProfile] = useState<ProfileData>(DEFAULT_PROFILE);
   const [proteinRatio, setProteinRatio] = useState('30');
@@ -128,26 +127,26 @@ export default function EditProfileScreen() {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch (e) {
-      Alert.alert('Erro', 'Não foi possível copiar automaticamente. Selecione o texto e copie manualmente.');
+      showAlert('Erro', 'Não foi possível copiar automaticamente. Selecione o texto e copie manualmente.', 'error');
     }
   };
 
   const handleImportConfirm = async () => {
     if (!backupString.trim()) {
-      Alert.alert('Aviso', 'Cole seu código de backup no campo de texto.');
+      showAlert('Aviso', 'Cole seu código de backup no campo de texto.', 'warning');
       return;
     }
     try {
       const ok = await importData(backupString);
       if (ok) {
-        Alert.alert('✅ Dados restaurados', 'Suas metas e biblioteca foram recuperadas.');
+        showAlert('✅ Dados restaurados', 'Suas metas e biblioteca foram recuperadas.', 'success');
         setBackupModalVisible(false);
         loadProfile();
       } else {
-        Alert.alert('❌ Falha na importação', 'O código colado é inválido.');
+        showAlert('❌ Falha na importação', 'O código colado é inválido.', 'error');
       }
     } catch (e) {
-      Alert.alert('Erro', 'Ocorreu um problema ao processar o código.');
+      showAlert('Erro', 'Ocorreu um problema ao processar o código.', 'error');
     }
   };
 
@@ -157,7 +156,7 @@ export default function EditProfileScreen() {
     const f = parseInt(fatRatio) || 0;
 
     if (p + c + f !== 100) {
-      Alert.alert('Proporção inválida', `A soma deve ser 100%. Atual: ${p + c + f}%`);
+      showAlert('Proporção inválida', `A soma deve ser 100%. Atual: ${p + c + f}%`, 'warning');
       return;
     }
 
@@ -186,9 +185,9 @@ export default function EditProfileScreen() {
 
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
-      Alert.alert('✅ Perfil salvo!', 'Suas metas foram atualizadas.');
+      showAlert('✅ Perfil salvo!', 'Suas metas foram atualizadas.', 'success');
     } catch (e) {
-      Alert.alert('Erro', 'Não foi possível salvar.');
+      showAlert('Erro', 'Não foi possível salvar.', 'error');
     }
   };
 
@@ -454,7 +453,16 @@ const sectionStyles = StyleSheet.create({
   },
 });
 
-function InputField({ label, placeholder, value, onChangeText, numeric, unit }: any) {
+interface InputFieldProps {
+  label: string;
+  placeholder: string;
+  value: string;
+  onChangeText: (v: string) => void;
+  numeric?: boolean;
+  unit?: string;
+}
+
+function InputField({ label, placeholder, value, onChangeText, numeric, unit }: InputFieldProps) {
   const [focused, setFocused] = useState(false);
   return (
     <View style={inputStyles.container}>
@@ -493,7 +501,14 @@ const inputStyles = StyleSheet.create({
   unit: { color: theme.colors.textMuted, fontSize: theme.fontSize.s, fontWeight: '600' },
 });
 
-function MacroRatioInput({ label, color, value, onChangeText }: any) {
+interface MacroRatioInputProps {
+  label: string;
+  color: string;
+  value: string;
+  onChangeText: (v: string) => void;
+}
+
+function MacroRatioInput({ label, color, value, onChangeText }: MacroRatioInputProps) {
   const [focused, setFocused] = useState(false);
   return (
     <View style={macroInputStyles.container}>
