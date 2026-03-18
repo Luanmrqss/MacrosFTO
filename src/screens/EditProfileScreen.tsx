@@ -139,7 +139,7 @@ export default function EditProfileScreen() {
     try {
       const ok = await importData(backupString);
       if (ok) {
-        showAlert('✅ Dados restaurados', 'Suas metas e biblioteca foram recuperadas.', 'success');
+        showAlert('✅ Dados restaurados', 'Seu perfil, histórico, metas e biblioteca foram recuperados com sucesso.', 'success');
         setBackupModalVisible(false);
         loadProfile();
       } else {
@@ -342,7 +342,7 @@ export default function EditProfileScreen() {
 
         <SectionCard title="💾 Segurança & Backup">
           <Text style={styles.macroHint}>
-            Exporte seus dados em formato de texto.
+            Exporte todos os seus dados (perfil, histórico e biblioteca) em um código de texto seguro.
           </Text>
           <View style={styles.backupActions}>
             <TouchableOpacity style={styles.backupBtn} onPress={handleExport}>
@@ -371,57 +371,62 @@ export default function EditProfileScreen() {
       </ScrollView>
 
       <Modal visible={backupModalVisible} transparent animationType="fade">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalSheet}>
-            <Text style={styles.modalTitle}>{importMode ? 'Importar Dados' : 'Exportar Dados'}</Text>
-            <Text style={styles.modalSubtitle}>
-              {importMode 
-                ? 'Cole abaixo o código de backup.' 
-                : 'Copie o código abaixo e guarde em local seguro.'}
-            </Text>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={styles.modalOverlay}
+        >
+          <View style={[styles.modalSheet, { maxHeight: '80%' }]}>
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <Text style={styles.modalTitle}>{importMode ? 'Importar Dados' : 'Exportar Dados'}</Text>
+              <Text style={styles.modalSubtitle}>
+                {importMode 
+                  ? 'Cole abaixo o código de backup.' 
+                  : 'Copie o código abaixo e guarde em local seguro.'}
+              </Text>
 
-            <TextInput
-              style={styles.backupInput}
-              multiline
-              numberOfLines={6}
-              value={backupString}
-              onChangeText={setBackupString}
-              placeholder="Cole o código aqui..."
-              placeholderTextColor={theme.colors.textMuted}
-              selectTextOnFocus={!importMode}
-              editable={importMode}
-            />
+              <TextInput
+                style={styles.backupInput}
+                multiline
+                numberOfLines={6}
+                value={backupString}
+                onChangeText={setBackupString}
+                placeholder="Cole o código aqui..."
+                placeholderTextColor={theme.colors.textMuted}
+                selectTextOnFocus={!importMode}
+                editable={importMode}
+              />
 
-            <View style={styles.modalActions}>
-              <TouchableOpacity 
-                style={styles.cancelBtn} 
-                onPress={() => setBackupModalVisible(false)}
-              >
-                <Text style={styles.cancelTxt}>Fechar</Text>
-              </TouchableOpacity>
-              
-              {!importMode && (
+              <View style={styles.modalActions}>
                 <TouchableOpacity 
-                  style={[styles.confirmBtn, { flex: 1.5, backgroundColor: copied ? theme.colors.success : theme.colors.primary }]} 
-                  onPress={handleCopy}
+                  style={styles.cancelBtn} 
+                  onPress={() => setBackupModalVisible(false)}
                 >
-                  {copied ? <CheckCircle2 size={16} color="#fff" /> : <Copy size={16} color="#fff" />}
-                  <Text style={styles.confirmTxt}>{copied ? 'Copiado!' : 'Copiar Código'}</Text>
+                  <Text style={styles.cancelTxt}>Fechar</Text>
                 </TouchableOpacity>
-              )}
-              
-              {importMode && (
-                <TouchableOpacity 
-                  style={[styles.confirmBtn, { flex: 1.5 }]} 
-                  onPress={handleImportConfirm}
-                >
-                  <RefreshCw size={16} color="#fff" />
-                  <Text style={styles.confirmTxt}>Restaurar</Text>
-                </TouchableOpacity>
-              )}
-            </View>
+                
+                {!importMode && (
+                  <TouchableOpacity 
+                    style={[styles.confirmBtn, { flex: 1.5, backgroundColor: copied ? theme.colors.success : theme.colors.primary }]} 
+                    onPress={handleCopy}
+                  >
+                    {copied ? <CheckCircle2 size={16} color="#fff" /> : <Copy size={16} color="#fff" />}
+                    <Text style={styles.confirmTxt}>{copied ? 'Copiado!' : 'Copiar Código'}</Text>
+                  </TouchableOpacity>
+                )}
+                
+                {importMode && (
+                  <TouchableOpacity 
+                    style={[styles.confirmBtn, { flex: 1.5 }]} 
+                    onPress={handleImportConfirm}
+                  >
+                    <RefreshCw size={16} color="#fff" />
+                    <Text style={styles.confirmTxt}>Restaurar</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </KeyboardAvoidingView>
   );

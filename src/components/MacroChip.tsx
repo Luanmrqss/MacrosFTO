@@ -11,18 +11,21 @@ interface MacroChipProps {
 }
 
 export default function MacroChip({ label, current, target, color, unit = 'g' }: MacroChipProps) {
-  const percentage = Math.min((current / target) * 100, 100) || 0;
+  const rawPercentage = (current / target) * 100 || 0;
+  const percentage = Math.min(rawPercentage, 100);
+  const isNearLimit = rawPercentage >= 95;
+  const displayColor = isNearLimit ? theme.colors.error : color;
 
   return (
     <View style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.label}>{label.toUpperCase()}</Text>
-        <Text style={[styles.values, { color }]}>
+        <Text style={[styles.values, { color: displayColor }]}>
           {current}<Text style={styles.target}>/{target}{unit}</Text>
         </Text>
       </View>
       <View style={styles.track}>
-        <View style={[styles.fill, { width: `${percentage}%`, backgroundColor: color }]} />
+        <View style={[styles.fill, { width: `${percentage}%`, backgroundColor: displayColor }]} />
       </View>
     </View>
   );

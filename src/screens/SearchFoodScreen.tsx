@@ -825,7 +825,8 @@ export default function SearchFoodScreen({
       {/* ── Modal: add food to daily meal ── */}
       <Modal visible={!!selectedFood} transparent animationType="slide">
         <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
           style={styles.modalOverlay}
         >
           <TouchableOpacity
@@ -833,102 +834,108 @@ export default function SearchFoodScreen({
             activeOpacity={1}
             onPress={() => setSelectedFood(null)}
           />
-          <View style={styles.modalSheet}>
+          <View style={[styles.modalSheet, { maxHeight: '90%' }]}>
             <View style={styles.modalHandle} />
-
-            <Text style={styles.modalTitle}>{selectedFood?.name}</Text>
-            <Text style={styles.modalSubtitle}>Adicionar a qual refeição?</Text>
-            <View style={styles.mealSelectorGrid}>
-              {(Object.keys(mealMetadata) as MealKey[]).map((key) => {
-                const isActive = currentMealKey === key;
-                const info = mealMetadata[key];
-                return (
-                  <TouchableOpacity
-                    key={key}
-                    style={[
-                      styles.mealChip,
-                      isActive && {
-                        backgroundColor: info.color + "25",
-                        borderColor: info.color,
-                      },
-                    ]}
-                    onPress={() => setCurrentMealKey(key)}
-                  >
-                    <Text
+            <ScrollView 
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
+              <Text style={styles.modalTitle}>{selectedFood?.name}</Text>
+              <Text style={styles.modalSubtitle}>Adicionar a qual refeição?</Text>
+              <View style={styles.mealSelectorGrid}>
+                {(Object.keys(mealMetadata) as MealKey[]).map((key) => {
+                  const isActive = currentMealKey === key;
+                  const info = mealMetadata[key];
+                  return (
+                    <TouchableOpacity
+                      key={key}
                       style={[
-                        styles.mealChipText,
-                        isActive && { color: info.color },
+                        styles.mealChip,
+                        isActive && {
+                          backgroundColor: info.color + "25",
+                          borderColor: info.color,
+                        },
                       ]}
+                      onPress={() => setCurrentMealKey(key)}
                     >
-                      {info.name}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            <Text style={styles.modalSubtitle}>Quantidade em gramas</Text>
-            <View style={styles.gramRow}>
-              <TextInput
-                style={styles.gramInput}
-                keyboardType="numeric"
-                value={gramAmount}
-                onChangeText={setGramAmount}
-                maxLength={4}
-                autoFocus
-              />
-              <Text style={styles.gramUnit}>gramas</Text>
-            </View>
-
-            {preview && (
-              <View style={styles.previewRow}>
-                {[
-                  {
-                    l: "Calorias",
-                    v: preview.calories,
-                    u: "kcal",
-                    c: theme.colors.calories,
-                  },
-                  {
-                    l: "Proteína",
-                    v: preview.protein,
-                    u: "g",
-                    c: theme.colors.protein,
-                  },
-                  {
-                    l: "Carb.",
-                    v: preview.carbs,
-                    u: "g",
-                    c: theme.colors.carbs,
-                  },
-                  { l: "Gordura", v: preview.fat, u: "g", c: theme.colors.fat },
-                ].map((item) => (
-                  <View key={item.l} style={styles.previewItem}>
-                    <Text style={[styles.previewValue, { color: item.c }]}>
-                      {item.v}
-                    </Text>
-                    <Text style={styles.previewUnit}>{item.u}</Text>
-                    <Text style={styles.previewLabel}>{item.l}</Text>
-                  </View>
-                ))}
+                      <Text
+                        style={[
+                          styles.mealChipText,
+                          isActive && { color: info.color },
+                        ]}
+                      >
+                        {info.name}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
-            )}
 
-            <View style={styles.modalActions}>
-              <TouchableOpacity
-                style={styles.cancelBtn}
-                onPress={() => setSelectedFood(null)}
-              >
-                <Text style={styles.cancelTxt}>Cancelar</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.confirmBtn}
-                onPress={confirmAddFood}
-              >
-                <Check size={16} color="#fff" strokeWidth={2.5} />
-                <Text style={styles.confirmTxt}>Adicionar</Text>
-              </TouchableOpacity>
-            </View>
+              <Text style={styles.modalSubtitle}>Quantidade em gramas</Text>
+              <View style={styles.gramRow}>
+                <TextInput
+                  style={styles.gramInput}
+                  keyboardType="numeric"
+                  value={gramAmount}
+                  onChangeText={setGramAmount}
+                  placeholder="100"
+                  placeholderTextColor={theme.colors.textMuted}
+                  maxLength={4}
+                  autoFocus
+                />
+                <Text style={styles.gramUnit}>gramas</Text>
+              </View>
+
+              {preview && (
+                <View style={styles.previewRow}>
+                  {[
+                    {
+                      l: "Calorias",
+                      v: preview.calories,
+                      u: "kcal",
+                      c: theme.colors.calories,
+                    },
+                    {
+                      l: "Proteína",
+                      v: preview.protein,
+                      u: "g",
+                      c: theme.colors.protein,
+                    },
+                    {
+                      l: "Carb.",
+                      v: preview.carbs,
+                      u: "g",
+                      c: theme.colors.carbs,
+                    },
+                    { l: "Gordura", v: preview.fat, u: "g", c: theme.colors.fat },
+                  ].map((item) => (
+                    <View key={item.l} style={styles.previewItem}>
+                      <Text style={[styles.previewValue, { color: item.c }]}>
+                        {item.v}
+                      </Text>
+                      <Text style={styles.previewUnit}>{item.u}</Text>
+                      <Text style={styles.previewLabel}>{item.l}</Text>
+                    </View>
+                  ))}
+                </View>
+              )}
+
+              <View style={styles.modalActions}>
+                <TouchableOpacity
+                  style={styles.cancelBtn}
+                  onPress={() => setSelectedFood(null)}
+                >
+                  <Text style={styles.cancelTxt}>Cancelar</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.confirmBtn}
+                  onPress={confirmAddFood}
+                >
+                  <Check size={16} color="#fff" strokeWidth={2.5} />
+                  <Text style={styles.confirmTxt}>Adicionar</Text>
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
           </View>
         </KeyboardAvoidingView>
       </Modal>
@@ -1509,7 +1516,8 @@ function EditFoodModal({ food, onClose, onSave }: EditFoodModalProps) {
   return (
     <Modal visible={!!food} transparent animationType="slide">
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
         style={styles.modalOverlay}
       >
         <TouchableOpacity
@@ -1520,87 +1528,92 @@ function EditFoodModal({ food, onClose, onSave }: EditFoodModalProps) {
         <View
           style={[
             styles.modalSheet,
-            { paddingBottom: Platform.OS === "ios" ? 32 : 24 },
+            { paddingBottom: Platform.OS === "ios" ? 32 : 24, maxHeight: '90%' },
           ]}
         >
           <View style={styles.modalHandle} />
-          <Text style={styles.modalTitle}>Editar Alimento</Text>
-          <Text style={styles.modalSubtitle}>Valores por 100g</Text>
+          <ScrollView 
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
+            <Text style={styles.modalTitle}>Editar Alimento</Text>
+            <Text style={styles.modalSubtitle}>Valores por 100g</Text>
 
-          {/* Name */}
-          <View style={styles.editFieldRow}>
-            <Text style={styles.editLabel}>NOME</Text>
-            <TextInput
-              style={styles.editInput}
-              value={name}
-              onChangeText={setName}
-              placeholder="Nome do alimento"
-              placeholderTextColor={theme.colors.textMuted}
-            />
-          </View>
+            {/* Name */}
+            <View style={styles.editFieldRow}>
+              <Text style={styles.editLabel}>NOME</Text>
+              <TextInput
+                style={styles.editInput}
+                value={name}
+                onChangeText={setName}
+                placeholder="Nome do alimento"
+                placeholderTextColor={theme.colors.textMuted}
+              />
+            </View>
 
-          {/* Macros row */}
-          <View style={styles.editMacroGrid}>
-            {[
-              {
-                label: "PROTEÍNA",
-                val: protein,
-                set: setProtein,
-                color: theme.colors.protein,
-              },
-              {
-                label: "CARBS",
-                val: carbs,
-                set: setCarbs,
-                color: theme.colors.carbs,
-              },
-              {
-                label: "GORDURA",
-                val: fat,
-                set: setFat,
-                color: theme.colors.fat,
-              },
-            ].map((f) => (
-              <View key={f.label} style={{ flex: 1 }}>
-                <Text style={[styles.editLabel, { color: f.color }]}>
-                  {f.label}
-                </Text>
-                <TextInput
-                  style={[styles.editInput, { borderColor: f.color + "44" }]}
-                  value={f.val}
-                  onChangeText={f.set}
-                  keyboardType="numeric"
-                  placeholder="0"
-                  placeholderTextColor={theme.colors.textMuted}
-                />
-              </View>
-            ))}
-          </View>
+            {/* Macros row */}
+            <View style={styles.editMacroGrid}>
+              {[
+                {
+                  label: "PROTEÍNA",
+                  val: protein,
+                  set: setProtein,
+                  color: theme.colors.protein,
+                },
+                {
+                  label: "CARBS",
+                  val: carbs,
+                  set: setCarbs,
+                  color: theme.colors.carbs,
+                },
+                {
+                  label: "GORDURA",
+                  val: fat,
+                  set: setFat,
+                  color: theme.colors.fat,
+                },
+              ].map((f) => (
+                <View key={f.label} style={{ flex: 1 }}>
+                  <Text style={[styles.editLabel, { color: f.color }]}>
+                    {f.label}
+                  </Text>
+                  <TextInput
+                    style={[styles.editInput, { borderColor: f.color + "44" }]}
+                    value={f.val}
+                    onChangeText={f.set}
+                    keyboardType="numeric"
+                    placeholder="0"
+                    placeholderTextColor={theme.colors.textMuted}
+                  />
+                </View>
+              ))}
+            </View>
 
-          {/* Auto calories display */}
-          <View style={styles.autoCalRow}>
-            <FlameKindling
-              size={16}
-              color={theme.colors.calories}
-              strokeWidth={2}
-            />
-            <Text style={styles.autoCalLabel}>Calorias calculadas:</Text>
-            <Text
-              style={[styles.autoCalValue, { color: theme.colors.calories }]}
-            >
-              {autoCalories} kcal
-            </Text>
-          </View>
+            {/* Auto calories display */}
+            <View style={styles.autoCalRow}>
+              <FlameKindling
+                size={16}
+                color={theme.colors.calories}
+                strokeWidth={2}
+              />
+              <Text style={styles.autoCalLabel}>Calorias calculadas:</Text>
+              <Text
+                style={[styles.autoCalValue, { color: theme.colors.calories }]}
+              >
+                {autoCalories} kcal
+              </Text>
+            </View>
 
-          <View style={styles.modalActions}>
-            <TouchableOpacity style={styles.cancelBtn} onPress={onClose}>
-              <Text style={styles.cancelTxt}>Cancelar</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.confirmBtn} onPress={handleSave}>
-              <Check size={16} color="#fff" strokeWidth={2.5} />
-              <Text style={styles.confirmTxt}>Salvar</Text>
-            </TouchableOpacity>
-          </View>
+            <View style={styles.modalActions}>
+              <TouchableOpacity style={styles.cancelBtn} onPress={onClose}>
+                <Text style={styles.cancelTxt}>Cancelar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.confirmBtn} onPress={handleSave}>
+                <Check size={16} color="#fff" strokeWidth={2.5} />
+                <Text style={styles.confirmTxt}>Salvar</Text>
+              </TouchableOpacity>
+            </View>
+          </ScrollView>
         </View>
       </KeyboardAvoidingView>
     </Modal>

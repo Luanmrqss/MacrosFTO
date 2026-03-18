@@ -325,7 +325,7 @@ export default function HomeScreen() {
         {/* Calorie Ring Card */}
         <View style={styles.ringCard}>
           <CalorieRing
-            consumed={Math.max(0, totals.calories - exerciseCalories)}
+            consumed={totals.calories - exerciseCalories}
             target={targets.calories}
             size={180}
           />
@@ -473,7 +473,8 @@ export default function HomeScreen() {
       {/* Edit Food Modal */}
       <Modal visible={!!editState} transparent animationType="slide">
         <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
           style={styles.modalOverlay}
         >
           <TouchableOpacity
@@ -482,77 +483,82 @@ export default function HomeScreen() {
             onPress={() => setEditState(null)}
           />
           <View
-            style={[styles.modalSheet, { paddingBottom: insets.bottom + 16 }]}
+            style={[styles.modalSheet, { paddingBottom: insets.bottom + 16, maxHeight: '90%' }]}
           >
             <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>Editar Porção</Text>
-            <Text style={styles.modalSubtitle}>{editState?.food.name}</Text>
+            <ScrollView 
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
+              <Text style={styles.modalTitle}>Editar Porção</Text>
+              <Text style={styles.modalSubtitle}>{editState?.food.name}</Text>
 
-            <View style={styles.gramRow}>
-              <TextInput
-                style={styles.gramInput}
-                keyboardType="numeric"
-                value={editState?.amount ?? ""}
-                onChangeText={(v) =>
-                  setEditState((prev) => (prev ? { ...prev, amount: v } : null))
-                }
-                maxLength={4}
-                autoFocus
-              />
-              <Text style={styles.gramUnit}>gramas</Text>
-            </View>
-
-            {editPreview && (
-              <View style={styles.previewRow}>
-                {[
-                  {
-                    l: "Calorias",
-                    v: editPreview.calories,
-                    u: "kcal",
-                    c: theme.colors.calories,
-                  },
-                  {
-                    l: "Proteína",
-                    v: editPreview.protein,
-                    u: "g",
-                    c: theme.colors.protein,
-                  },
-                  {
-                    l: "Carbs",
-                    v: editPreview.carbs,
-                    u: "g",
-                    c: theme.colors.carbs,
-                  },
-                  {
-                    l: "Gordura",
-                    v: editPreview.fat,
-                    u: "g",
-                    c: theme.colors.fat,
-                  },
-                ].map((item) => (
-                  <View key={item.l} style={styles.previewItem}>
-                    <Text style={[styles.previewValue, { color: item.c }]}>
-                      {item.v}
-                    </Text>
-                    <Text style={styles.previewUnit}>{item.u}</Text>
-                    <Text style={styles.previewLabel}>{item.l}</Text>
-                  </View>
-                ))}
+              <View style={styles.gramRow}>
+                <TextInput
+                  style={styles.gramInput}
+                  keyboardType="numeric"
+                  value={editState?.amount ?? ""}
+                  onChangeText={(v) =>
+                    setEditState((prev) => (prev ? { ...prev, amount: v } : null))
+                  }
+                  maxLength={4}
+                  autoFocus
+                />
+                <Text style={styles.gramUnit}>gramas</Text>
               </View>
-            )}
 
-            <View style={styles.modalActions}>
-              <TouchableOpacity
-                style={styles.cancelBtn}
-                onPress={() => setEditState(null)}
-              >
-                <Text style={styles.cancelTxt}>Cancelar</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.confirmBtn} onPress={confirmEdit}>
-                <Check size={16} color="#fff" strokeWidth={2.5} />
-                <Text style={styles.confirmTxt}>Salvar</Text>
-              </TouchableOpacity>
-            </View>
+              {editPreview && (
+                <View style={styles.previewRow}>
+                  {[
+                    {
+                      l: "Calorias",
+                      v: editPreview.calories,
+                      u: "kcal",
+                      c: theme.colors.calories,
+                    },
+                    {
+                      l: "Proteína",
+                      v: editPreview.protein,
+                      u: "g",
+                      c: theme.colors.protein,
+                    },
+                    {
+                      l: "Carbs",
+                      v: editPreview.carbs,
+                      u: "g",
+                      c: theme.colors.carbs,
+                    },
+                    {
+                      l: "Gordura",
+                      v: editPreview.fat,
+                      u: "g",
+                      c: theme.colors.fat,
+                    },
+                  ].map((item) => (
+                    <View key={item.l} style={styles.previewItem}>
+                      <Text style={[styles.previewValue, { color: item.c }]}>
+                        {item.v}
+                      </Text>
+                      <Text style={styles.previewUnit}>{item.u}</Text>
+                      <Text style={styles.previewLabel}>{item.l}</Text>
+                    </View>
+                  ))}
+                </View>
+              )}
+
+              <View style={styles.modalActions}>
+                <TouchableOpacity
+                  style={styles.cancelBtn}
+                  onPress={() => setEditState(null)}
+                >
+                  <Text style={styles.cancelTxt}>Cancelar</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.confirmBtn} onPress={confirmEdit}>
+                  <Check size={16} color="#fff" strokeWidth={2.5} />
+                  <Text style={styles.confirmTxt}>Salvar</Text>
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
           </View>
         </KeyboardAvoidingView>
       </Modal>
@@ -560,7 +566,8 @@ export default function HomeScreen() {
       {/* Edit Meal Info Modal */}
       <Modal visible={!!mealEditKey} transparent animationType="slide">
         <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
           style={styles.modalOverlay}
         >
           <TouchableOpacity
@@ -569,64 +576,69 @@ export default function HomeScreen() {
             onPress={() => setMealEditKey(null)}
           />
           <View
-            style={[styles.modalSheet, { paddingBottom: insets.bottom + 16 }]}
+            style={[styles.modalSheet, { paddingBottom: insets.bottom + 16, maxHeight: '90%' }]}
           >
             <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>Editar Refeição</Text>
-            <Text style={styles.modalSubtitle}>Nome e Cor</Text>
+            <ScrollView 
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
+              <Text style={styles.modalTitle}>Editar Refeição</Text>
+              <Text style={styles.modalSubtitle}>Nome e Cor</Text>
 
-            <View style={styles.editFieldRow}>
-              <Text style={styles.editLabel}>NOME</Text>
-              <TextInput
-                style={styles.editInput}
-                value={tempMealTitle}
-                onChangeText={setTempMealTitle}
-                placeholder="Ex: Café da Manhã"
-                placeholderTextColor={theme.colors.textMuted}
-              />
-            </View>
+              <View style={styles.editFieldRow}>
+                <Text style={styles.editLabel}>NOME</Text>
+                <TextInput
+                  style={styles.editInput}
+                  value={tempMealTitle}
+                  onChangeText={setTempMealTitle}
+                  placeholder="Ex: Café da Manhã"
+                  placeholderTextColor={theme.colors.textMuted}
+                />
+              </View>
 
-            <Text style={styles.editLabel}>COR DE DESTAQUE</Text>
-            <View style={styles.colorPalette}>
-              {[
-                theme.colors.protein,
-                theme.colors.carbs,
-                theme.colors.calories,
-                theme.colors.fat,
-                theme.colors.secondary,
-                theme.colors.primary,
-                "#F472B6", // Pink
-                "#A78BFA", // Violet
-              ].map((color) => (
+              <Text style={styles.editLabel}>COR DE DESTAQUE</Text>
+              <View style={styles.colorPalette}>
+                {[
+                  theme.colors.protein,
+                  theme.colors.carbs,
+                  theme.colors.calories,
+                  theme.colors.fat,
+                  theme.colors.secondary,
+                  theme.colors.primary,
+                  "#F472B6", // Pink
+                  "#A78BFA", // Violet
+                ].map((color) => (
+                  <TouchableOpacity
+                    key={color}
+                    style={[
+                      styles.colorCircle,
+                      { backgroundColor: color },
+                      tempMealColor === color && styles.colorCircleActive,
+                    ]}
+                    onPress={() => setTempMealColor(color)}
+                  >
+                    {tempMealColor === color && <Check size={14} color="#fff" />}
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              <View style={styles.modalActions}>
                 <TouchableOpacity
-                  key={color}
-                  style={[
-                    styles.colorCircle,
-                    { backgroundColor: color },
-                    tempMealColor === color && styles.colorCircleActive,
-                  ]}
-                  onPress={() => setTempMealColor(color)}
+                  style={styles.cancelBtn}
+                  onPress={() => setMealEditKey(null)}
                 >
-                  {tempMealColor === color && <Check size={14} color="#fff" />}
+                  <Text style={styles.cancelTxt}>Cancelar</Text>
                 </TouchableOpacity>
-              ))}
-            </View>
-
-            <View style={styles.modalActions}>
-              <TouchableOpacity
-                style={styles.cancelBtn}
-                onPress={() => setMealEditKey(null)}
-              >
-                <Text style={styles.cancelTxt}>Cancelar</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.confirmBtn}
-                onPress={confirmMealEdit}
-              >
-                <Check size={16} color="#fff" strokeWidth={2.5} />
-                <Text style={styles.confirmTxt}>Salvar</Text>
-              </TouchableOpacity>
-            </View>
+                <TouchableOpacity
+                  style={styles.confirmBtn}
+                  onPress={confirmMealEdit}
+                >
+                  <Check size={16} color="#fff" strokeWidth={2.5} />
+                  <Text style={styles.confirmTxt}>Salvar</Text>
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
           </View>
         </KeyboardAvoidingView>
       </Modal>
@@ -634,7 +646,8 @@ export default function HomeScreen() {
       {/* Exercise Edit Modal */}
       <Modal visible={exerciseEditVisible} transparent animationType="slide">
         <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
           style={styles.modalOverlay}
         >
           <TouchableOpacity
@@ -643,76 +656,81 @@ export default function HomeScreen() {
             onPress={() => setExerciseEditVisible(false)}
           />
           <View
-            style={[styles.modalSheet, { paddingBottom: insets.bottom + 16 }]}
+            style={[styles.modalSheet, { paddingBottom: insets.bottom + 16, maxHeight: '90%' }]}
           >
             <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>Adicionar Exercício</Text>
-            <Text style={styles.modalSubtitle}>Nova atividade</Text>
+            <ScrollView 
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
+              <Text style={styles.modalTitle}>Adicionar Exercício</Text>
+              <Text style={styles.modalSubtitle}>Nova atividade</Text>
 
-            <View style={styles.exerciseGrid}>
-              {["Musculação", "Bicicleta", "Corrida", "Caminhada"].map((exType) => {
-                const isActive = tempExerciseName.toLowerCase() === exType.toLowerCase();
-                return (
-                  <TouchableOpacity
-                    key={exType}
-                    style={[
-                      styles.exerciseTypeBtn,
-                      isActive && styles.exerciseTypeBtnActive,
-                    ]}
-                    onPress={() => setTempExerciseName(exType)}
-                  >
-                    <Text
+              <View style={styles.exerciseGrid}>
+                {["Musculação", "Bicicleta", "Corrida", "Caminhada"].map((exType) => {
+                  const isActive = tempExerciseName.toLowerCase() === exType.toLowerCase();
+                  return (
+                    <TouchableOpacity
+                      key={exType}
                       style={[
-                        styles.exerciseTypeBtnText,
-                        isActive && styles.exerciseTypeBtnTextActive,
+                        styles.exerciseTypeBtn,
+                        isActive && styles.exerciseTypeBtnActive,
                       ]}
+                      onPress={() => setTempExerciseName(exType)}
                     >
-                      {exType}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            <View style={styles.editFieldRow}>
-              <TextInput
-                style={styles.editInput}
-                value={tempExerciseName}
-                onChangeText={setTempExerciseName}
-                placeholder="Ou digite outra atividade..."
-                placeholderTextColor={theme.colors.textMuted}
-              />
-            </View>
-
-            <View style={[styles.editFieldRow, { marginTop: 16 }]}>
-              <Text style={styles.editLabel}>CALORIAS GASTAS</Text>
-              <View style={[styles.gramRow, { marginBottom: 0 }]}>
-                <TextInput
-                  style={styles.gramInput}
-                  keyboardType="numeric"
-                  value={tempExerciseCals}
-                  onChangeText={setTempExerciseCals}
-                  maxLength={4}
-                />
-                <Text style={styles.gramUnit}>kcal</Text>
+                      <Text
+                        style={[
+                          styles.exerciseTypeBtnText,
+                          isActive && styles.exerciseTypeBtnTextActive,
+                        ]}
+                      >
+                        {exType}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
-            </View>
 
-            <View style={[styles.modalActions, { marginTop: 24 }]}>
-              <TouchableOpacity
-                style={styles.cancelBtn}
-                onPress={() => setExerciseEditVisible(false)}
-              >
-                <Text style={styles.cancelTxt}>Cancelar</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.confirmBtn}
-                onPress={confirmExerciseEdit}
-              >
-                <Check size={16} color="#fff" strokeWidth={2.5} />
-                <Text style={styles.confirmTxt}>Salvar</Text>
-              </TouchableOpacity>
-            </View>
+              <View style={styles.editFieldRow}>
+                <TextInput
+                  style={styles.editInput}
+                  value={tempExerciseName}
+                  onChangeText={setTempExerciseName}
+                  placeholder="Ou digite outra atividade..."
+                  placeholderTextColor={theme.colors.textMuted}
+                />
+              </View>
+
+              <View style={[styles.editFieldRow, { marginTop: 16 }]}>
+                <Text style={styles.editLabel}>CALORIAS GASTAS</Text>
+                <View style={[styles.gramRow, { marginBottom: 0 }]}>
+                  <TextInput
+                    style={styles.gramInput}
+                    keyboardType="numeric"
+                    value={tempExerciseCals}
+                    onChangeText={setTempExerciseCals}
+                    maxLength={4}
+                  />
+                  <Text style={styles.gramUnit}>kcal</Text>
+                </View>
+              </View>
+
+              <View style={[styles.modalActions, { marginTop: 24 }]}>
+                <TouchableOpacity
+                  style={styles.cancelBtn}
+                  onPress={() => setExerciseEditVisible(false)}
+                >
+                  <Text style={styles.cancelTxt}>Cancelar</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.confirmBtn}
+                  onPress={confirmExerciseEdit}
+                >
+                  <Check size={16} color="#fff" strokeWidth={2.5} />
+                  <Text style={styles.confirmTxt}>Salvar</Text>
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
           </View>
         </KeyboardAvoidingView>
       </Modal>

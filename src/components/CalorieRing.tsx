@@ -14,9 +14,10 @@ export default function CalorieRing({ consumed, target, size = 180 }: CalorieRin
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const safeTarget = target > 0 ? target : 1;
-  const progress = Math.min(consumed / safeTarget, 1);
+  const progress = Math.max(0, Math.min(consumed / safeTarget, 1));
   const strokeDashoffset = circumference * (1 - progress);
-  const remaining = Math.max(safeTarget - consumed, 0);
+  const remaining = safeTarget - consumed;
+  const isExceeded = remaining < 0;
   const center = size / 2;
 
   return (
@@ -57,7 +58,7 @@ export default function CalorieRing({ consumed, target, size = 180 }: CalorieRin
 
       {/* Center Text */}
       <View style={[styles.centerText, { width: size, height: size }]}>
-        <Text style={styles.remainingNumber}>
+        <Text style={[styles.remainingNumber, isExceeded && { color: theme.colors.error }]}>
           {remaining.toLocaleString('pt-BR')}
         </Text>
         <Text style={styles.remainingLabel}>RESTANTE</Text>

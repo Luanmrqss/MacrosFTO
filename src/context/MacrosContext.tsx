@@ -374,42 +374,91 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
   };
 
   const exportData = async () => {
-    const data = {
-      targets,
-      customFoods,
-      customMeals,
-      mealMetadata,
-    };
-    return JSON.stringify(data);
+    try {
+      const allKeys = await AsyncStorage.getAllKeys();
+      // Filter for all relevant keys used in the app
+      const relevantKeys = allKeys.filter(key => 
+        key === 'user_profile' ||
+        key === 'user_targets' ||
+        key === 'macro_ratios' ||
+        key === 'weight_history' ||
+        key === 'meal_metadata' ||
+        key === 'custom_foods' ||
+        key === 'custom_meals_lib' ||
+        key.startsWith('daily_')
+      );
+      
+      const pairs = await AsyncStorage.multiGet(relevantKeys);
+      const data: Record<string, any> = {};
+      
+      pairs.forEach(([key, value]) => {
+        if (value) {
+          try {
+            data[key] = JSON.parse(value);
+          } catch (e) {
+            data[key] = value;
+          }
+        }
+      });
+
+      // Include current state for safety
+      data.context_targets = targets;
+      data.context_custom_foods = customFoods;
+      data.context_custom_meals = customMeals;
+      data.context_meal_metadata = mealMetadata;
+
+      return JSON.stringify(data);
+    } catch (e) {
+      console.error("Export failed", e);
+      return "";
+    }
   };
 
   const importData = async (json: string) => {
     try {
       const data = JSON.parse(json);
-      if (data.targets) {
-        setTargets(data.targets);
+      const pairs: [string, string][] = [];
+      
+      for (const [key, value] of Object.entries(data)) {
+        if (key.startsWith('context_')) continue; // skip temporary context markers
+
+        pairs.push([key, JSON.stringify(value)]);
+        
+        // Update local state if the key matches a state variable
+        if (key === 'user_targets' || key === 'context_targets') {
+          setTargetsState(value as Targets);
+        } else if (key === 'custom_foods' || key === 'context_custom_foods') {
+          setCustomFoods(value as Food[]);
+        } else if (key === 'custom_meals_lib' || key === 'context_custom_meals') {
+          setCustomMeals(value as CustomMeal[]);
+        } else if (key === 'meal_metadata' || key === 'context_meal_metadata') {
+          setMealMetadata(value as MealMetadata);
+        }
       }
-      if (data.customFoods) {
-        setCustomFoods(data.customFoods);
-        await AsyncStorage.setItem(
-          "custom_foods",
-          JSON.stringify(data.customFoods),
-        );
+      
+      if (pairs.length > 0) {
+        await AsyncStorage.multiSet(pairs);
       }
-      if (data.customMeals) {
-        setCustomMeals(data.customMeals);
-        await AsyncStorage.setItem(
-          "custom_meals_lib",
-          JSON.stringify(data.customMeals),
-        );
+
+      // Reload current day's meals and exercises if they were in the import
+      const dailyKey = `daily_${currentDate}`;
+      if (data[dailyKey]) {
+        setMeals(data[dailyKey]);
       }
-      if (data.mealMetadata) {
-        setMealMetadata(data.mealMetadata);
-        await AsyncStorage.setItem(
-          "meal_metadata",
-          JSON.stringify(data.mealMetadata),
-        );
+      const exerciseKey = `daily_exercises_${currentDate}`;
+      if (data[exerciseKey]) {
+        setExercises(data[exerciseKey]);
+      } else {
+        // Try legacy key
+        const legacyExKey = `daily_exercise_${currentDate}`;
+        if (data[legacyExKey]) {
+           const parsed = parseInt(data[legacyExKey], 10);
+           if (!isNaN(parsed)) {
+             setExercises([{ id: 'migrated', name: 'Exercício Antigo', calories: parsed }]);
+           }
+        }
       }
+
       return true;
     } catch (e) {
       console.error("Import failed", e);
