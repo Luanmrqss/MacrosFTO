@@ -1,12 +1,9 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { NavigationProp, useNavigation } from "@react-navigation/native";
 import {
-  BarChart3,
   Check,
   Cookie,
   Flame,
-  Home,
-  Library,
   Moon,
   Pencil,
   Plus,
@@ -15,7 +12,7 @@ import {
   User,
   UtensilsCrossed,
 } from "lucide-react-native";
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
@@ -32,7 +29,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RootStackParamList } from "../../App";
 import CalorieRing from "../components/CalorieRing";
 import MacroChip from "../components/MacroChip";
-import { EatenFood, MealKey, useMacros, MealInfo } from "../context/MacrosContext";
+import { EatenFood, MealKey, useMacros } from "../context/MacrosContext";
 import { theme } from "../styles/theme";
 
 const MEAL_ICONS: Record<MealKey, React.ComponentType<any>> = {
@@ -49,13 +46,17 @@ interface EditState {
 }
 
 export default function HomeScreen() {
-  const { 
-    targets, 
-    meals, 
-    removeFoodFromMeal, 
-    updateFoodInMeal, 
+  const {
+    targets,
+    meals,
+    removeFoodFromMeal,
+    updateFoodInMeal,
     mealMetadata,
-    updateMealMetadata 
+    updateMealMetadata,
+    exerciseCalories,
+    exercises,
+    addExercise,
+    removeExercise,
   } = useMacros();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
@@ -65,6 +66,10 @@ export default function HomeScreen() {
   const [tempMealTitle, setTempMealTitle] = useState("");
   const [tempMealColor, setTempMealColor] = useState("");
   const [userName, setUserName] = useState("Usuário");
+
+  const [exerciseEditVisible, setExerciseEditVisible] = useState(false);
+  const [tempExerciseCals, setTempExerciseCals] = useState("");
+  const [tempExerciseName, setTempExerciseName] = useState("");
 
   useEffect(() => {
     const unsubscribe = navigation.addListener("focus", () => {
@@ -139,8 +144,26 @@ export default function HomeScreen() {
 
   const confirmMealEdit = () => {
     if (!mealEditKey) return;
-    updateMealMetadata(mealEditKey, { name: tempMealTitle, color: tempMealColor });
+    updateMealMetadata(mealEditKey, {
+      name: tempMealTitle,
+      color: tempMealColor,
+    });
     setMealEditKey(null);
+  };
+
+  const openExerciseEdit = () => {
+    setTempExerciseCals("");
+    setTempExerciseName("");
+    setExerciseEditVisible(true);
+  };
+
+  const confirmExerciseEdit = () => {
+    const cals = parseInt(tempExerciseCals, 10);
+    const name = tempExerciseName.trim() || 'Atividade Física';
+    if (!isNaN(cals) && cals > 0) {
+      addExercise(name, cals);
+    }
+    setExerciseEditVisible(false);
   };
 
   const renderMealCard = (key: MealKey) => {
@@ -150,8 +173,8 @@ export default function HomeScreen() {
     const MealIcon = MEAL_ICONS[key];
 
     return (
-      <TouchableOpacity 
-        key={key} 
+      <TouchableOpacity
+        key={key}
         style={styles.mealCard}
         onLongPress={() => openMealEdit(key)}
         activeOpacity={0.9}
@@ -302,7 +325,7 @@ export default function HomeScreen() {
         {/* Calorie Ring Card */}
         <View style={styles.ringCard}>
           <CalorieRing
-            consumed={totals.calories}
+            consumed={Math.max(0, totals.calories - exerciseCalories)}
             target={targets.calories}
             size={180}
           />
@@ -343,6 +366,106 @@ export default function HomeScreen() {
         </View>
 
         {Object.keys(mealMetadata).map((key) => renderMealCard(key as MealKey))}
+
+        {/* Separator for Exercises */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Exercícios</Text>
+        </View>
+
+        {/* Exercise Card */}
+        <TouchableOpacity
+          style={styles.mealCard}
+          onPress={openExerciseEdit}
+          activeOpacity={0.9}
+        >
+          <View style={styles.mealHeader}>
+            <View style={styles.mealLeft}>
+              <View
+                style={[
+                  styles.mealIconBg,
+                  { backgroundColor: theme.colors.primary + "22" },
+                ]}
+              >
+                <Flame size={20} color={theme.colors.primary} strokeWidth={2} />
+              </View>
+              <View>
+                <Text style={styles.mealTitle}>Atividades físicas</Text>
+                <Text style={styles.mealSubtitle}>
+                  {exercises.length > 0
+                    ? `${exercises.length} atividade(s)`
+                    : "Toque para adicionar"}
+                </Text>
+              </View>
+            </View>
+            <View style={styles.mealRight}>
+              {exerciseCalories > 0 && (
+                <View
+                  style={[
+                    styles.calsBadge,
+                    { backgroundColor: theme.colors.primary + "22" },
+                  ]}
+                >
+                  <Flame
+                    size={10}
+                    color={theme.colors.primary}
+                    strokeWidth={2.5}
+                  />
+                  <Text
+                    style={[
+                      styles.calsBadgeText,
+                      { color: theme.colors.primary },
+                    ]}
+                  >
+                    -{exerciseCalories} kcal
+                  </Text>
+                </View>
+              )}
+              <View
+                style={[
+                  styles.addMealBtn,
+                  { backgroundColor: theme.colors.primary },
+                ]}
+              >
+                <Plus size={18} color="#fff" strokeWidth={2.5} />
+              </View>
+            </View>
+          </View>
+
+          {/* Activity List */}
+          {exercises.length > 0 && (
+            <View style={styles.foodList}>
+              {exercises.map((ex, idx) => (
+                <View
+                  key={ex.id}
+                  style={[
+                    styles.foodRow,
+                    idx === exercises.length - 1 && { borderBottomWidth: 0 },
+                  ]}
+                >
+                  <View style={styles.foodLeft}>
+                    <Text style={styles.foodName}>{ex.name}</Text>
+                  </View>
+                  <View style={styles.foodRight}>
+                    <Text style={[styles.foodCals, { color: theme.colors.primary }]}>-{ex.calories} kcal</Text>
+                    <TouchableOpacity
+                      style={[
+                        styles.actionBtn,
+                        { backgroundColor: theme.colors.error + "22" },
+                      ]}
+                      onPress={() => removeExercise(ex.id)}
+                    >
+                      <Trash2
+                        size={13}
+                        color={theme.colors.error}
+                        strokeWidth={2}
+                      />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ))}
+            </View>
+          )}
+        </TouchableOpacity>
 
         <View style={{ height: insets.bottom + 20 }} />
       </ScrollView>
@@ -496,7 +619,96 @@ export default function HomeScreen() {
               >
                 <Text style={styles.cancelTxt}>Cancelar</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.confirmBtn} onPress={confirmMealEdit}>
+              <TouchableOpacity
+                style={styles.confirmBtn}
+                onPress={confirmMealEdit}
+              >
+                <Check size={16} color="#fff" strokeWidth={2.5} />
+                <Text style={styles.confirmTxt}>Salvar</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* Exercise Edit Modal */}
+      <Modal visible={exerciseEditVisible} transparent animationType="slide">
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={styles.modalOverlay}
+        >
+          <TouchableOpacity
+            style={{ flex: 1 }}
+            activeOpacity={1}
+            onPress={() => setExerciseEditVisible(false)}
+          />
+          <View
+            style={[styles.modalSheet, { paddingBottom: insets.bottom + 16 }]}
+          >
+            <View style={styles.modalHandle} />
+            <Text style={styles.modalTitle}>Adicionar Exercício</Text>
+            <Text style={styles.modalSubtitle}>Nova atividade</Text>
+
+            <View style={styles.exerciseGrid}>
+              {["Musculação", "Bicicleta", "Corrida", "Caminhada"].map((exType) => {
+                const isActive = tempExerciseName.toLowerCase() === exType.toLowerCase();
+                return (
+                  <TouchableOpacity
+                    key={exType}
+                    style={[
+                      styles.exerciseTypeBtn,
+                      isActive && styles.exerciseTypeBtnActive,
+                    ]}
+                    onPress={() => setTempExerciseName(exType)}
+                  >
+                    <Text
+                      style={[
+                        styles.exerciseTypeBtnText,
+                        isActive && styles.exerciseTypeBtnTextActive,
+                      ]}
+                    >
+                      {exType}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <View style={styles.editFieldRow}>
+              <TextInput
+                style={styles.editInput}
+                value={tempExerciseName}
+                onChangeText={setTempExerciseName}
+                placeholder="Ou digite outra atividade..."
+                placeholderTextColor={theme.colors.textMuted}
+              />
+            </View>
+
+            <View style={[styles.editFieldRow, { marginTop: 16 }]}>
+              <Text style={styles.editLabel}>CALORIAS GASTAS</Text>
+              <View style={[styles.gramRow, { marginBottom: 0 }]}>
+                <TextInput
+                  style={styles.gramInput}
+                  keyboardType="numeric"
+                  value={tempExerciseCals}
+                  onChangeText={setTempExerciseCals}
+                  maxLength={4}
+                />
+                <Text style={styles.gramUnit}>kcal</Text>
+              </View>
+            </View>
+
+            <View style={[styles.modalActions, { marginTop: 24 }]}>
+              <TouchableOpacity
+                style={styles.cancelBtn}
+                onPress={() => setExerciseEditVisible(false)}
+              >
+                <Text style={styles.cancelTxt}>Cancelar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.confirmBtn}
+                onPress={confirmExerciseEdit}
+              >
                 <Check size={16} color="#fff" strokeWidth={2.5} />
                 <Text style={styles.confirmTxt}>Salvar</Text>
               </TouchableOpacity>
@@ -570,7 +782,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 8,
   },
-
 
   // ── Section ──
   sectionHeader: {
@@ -858,5 +1069,36 @@ const styles = StyleSheet.create({
   },
   colorCircleActive: {
     borderColor: "#fff",
+  },
+  
+  // ── Exercise Modal Buttons ──
+  exerciseGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    gap: 10,
+    marginBottom: theme.spacing.m,
+  },
+  exerciseTypeBtn: {
+    width: "48%",
+    height: 48,
+    borderRadius: theme.borderRadius.m,
+    borderWidth: 1.5,
+    borderColor: theme.colors.borderLight,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: theme.colors.surfaceSelected,
+  },
+  exerciseTypeBtnActive: {
+    borderColor: theme.colors.primary,
+    backgroundColor: theme.colors.primary + "15",
+  },
+  exerciseTypeBtnText: {
+    color: theme.colors.textMuted,
+    fontSize: theme.fontSize.m,
+    fontWeight: "600",
+  },
+  exerciseTypeBtnTextActive: {
+    color: theme.colors.primary,
   },
 });

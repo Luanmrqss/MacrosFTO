@@ -9,8 +9,14 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.luanm.macrosapp",
       "adaptiveIcon": {
         "backgroundColor": "#1A1A1A"
+      }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "dc275a49-b26c-49ef-a0a5-77ff9d29d006"
       }
     }
   }
