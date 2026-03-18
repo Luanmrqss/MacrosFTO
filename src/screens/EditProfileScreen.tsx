@@ -9,8 +9,11 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
+  Modal,
+  Clipboard,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Save, Download, Upload, Copy, RefreshCw, CheckCircle2 } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useMacros } from '../context/MacrosContext';
 import { theme } from '../styles/theme';
@@ -63,7 +66,6 @@ function calculateMifflinStJeor(profile: ProfileData): number | null {
   const age    = parseInt(profile.age);
   if (!weight || !height || !age) return null;
 
-  // Mifflin-St Jeor Equation
   const bmr =
     profile.sex === 'male'
       ? 10 * weight + 6.25 * height - 5 * age + 5
@@ -76,12 +78,18 @@ function calculateMifflinStJeor(profile: ProfileData): number | null {
 
 export default function EditProfileScreen() {
   const insets = useSafeAreaInsets();
-  const { setTargets } = useMacros();
+  const { setTargets, exportData, importData } = useMacros();
+  
   const [profile, setProfile] = useState<ProfileData>(DEFAULT_PROFILE);
   const [proteinRatio, setProteinRatio] = useState('30');
   const [carbsRatio, setCarbsRatio]     = useState('45');
   const [fatRatio, setFatRatio]         = useState('25');
   const [saved, setSaved] = useState(false);
+
+  const [backupModalVisible, setBackupModalVisible] = useState(false);
+  const [backupString, setBackupString] = useState('');
+  const [importMode, setImportMode] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     loadProfile();
@@ -106,16 +114,50 @@ export default function EditProfileScreen() {
 
   const estimatedCalories = calculateMifflinStJeor(profile);
 
+  const handleExport = async () => {
+    const data = await exportData();
+    setBackupString(data);
+    setImportMode(false);
+    setBackupModalVisible(true);
+    setCopied(false);
+  };
+
+  const handleCopy = () => {
+    try {
+      Clipboard.setString(backupString);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch (e) {
+      Alert.alert('Erro', 'Não foi possível copiar automaticamente. Selecione o texto e copie manualmente.');
+    }
+  };
+
+  const handleImportConfirm = async () => {
+    if (!backupString.trim()) {
+      Alert.alert('Aviso', 'Cole seu código de backup no campo de texto.');
+      return;
+    }
+    try {
+      const ok = await importData(backupString);
+      if (ok) {
+        Alert.alert('✅ Dados restaurados', 'Suas metas e biblioteca foram recuperadas.');
+        setBackupModalVisible(false);
+        loadProfile();
+      } else {
+        Alert.alert('❌ Falha na importação', 'O código colado é inválido.');
+      }
+    } catch (e) {
+      Alert.alert('Erro', 'Ocorreu um problema ao processar o código.');
+    }
+  };
+
   const handleSave = async () => {
     const p = parseInt(proteinRatio) || 0;
-    const c = parseInt(carbsRatio)   || 0;
-    const f = parseInt(fatRatio)     || 0;
+    const c = parseInt(carbsRatio) || 0;
+    const f = parseInt(fatRatio) || 0;
 
     if (p + c + f !== 100) {
-      Alert.alert(
-        'Proporção inválida',
-        `A soma dos macros deve ser 100%. Atual: ${p + c + f}%`,
-      );
+      Alert.alert('Proporção inválida', `A soma deve ser 100%. Atual: ${p + c + f}%`);
       return;
     }
 
@@ -124,35 +166,29 @@ export default function EditProfileScreen() {
       await AsyncStorage.setItem('macro_ratios', JSON.stringify({ p, c, f }));
 
       const calories = estimatedCalories ?? 2000;
-      setTargets({
+      await setTargets({
         calories,
         protein: Math.round((calories * p / 100) / 4),
         carbs:   Math.round((calories * c / 100) / 4),
         fat:     Math.round((calories * f / 100) / 9),
       });
-      // --- Save Weight History ---
+      
       const today = new Date().toISOString().split('T')[0];
       const weight = parseFloat(profile.weightKg);
       if (!isNaN(weight)) {
         const historyStr = await AsyncStorage.getItem('weight_history');
-        let history: { date: string; weight: number }[] = historyStr ? JSON.parse(historyStr) : [];
-        
-        // Remove existing entry for today if it exists, then add new one
-        history = history.filter(h => h.date !== today);
+        let history = historyStr ? JSON.parse(historyStr) : [];
+        history = history.filter((h: any) => h.date !== today);
         history.push({ date: today, weight });
-        
-        // Keep only last 30 entries to avoid bloat
         if (history.length > 30) history = history.slice(-30);
-        
         await AsyncStorage.setItem('weight_history', JSON.stringify(history));
       }
-      // ---------------------------
 
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
-      Alert.alert('✅ Perfil salvo!', 'Suas metas foram atualizadas com sucesso.');
+      Alert.alert('✅ Perfil salvo!', 'Suas metas foram atualizadas.');
     } catch (e) {
-      Alert.alert('Erro', 'Não foi possível salvar suas informações.');
+      Alert.alert('Erro', 'Não foi possível salvar.');
     }
   };
 
@@ -177,13 +213,11 @@ export default function EditProfileScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Page Title */}
         <View style={styles.pageHeader}>
           <Text style={styles.pageTitle}>Meu Perfil</Text>
           <Text style={styles.pageSubtitle}>Configure suas metas e dados pessoais</Text>
         </View>
 
-        {/* Name */}
         <SectionCard title="👤 Identificação">
           <InputField
             label="Nome"
@@ -193,9 +227,7 @@ export default function EditProfileScreen() {
           />
         </SectionCard>
 
-        {/* Body Data */}
         <SectionCard title="📏 Dados Corporais">
-          {/* Sex selector */}
           <Text style={styles.fieldLabel}>SEXO</Text>
           <View style={styles.sexRow}>
             {(['male', 'female'] as Sex[]).map(s => (
@@ -251,7 +283,6 @@ export default function EditProfileScreen() {
           </View>
         </SectionCard>
 
-        {/* Activity Level */}
         <SectionCard title="🏃 Nível de Atividade">
           {(Object.keys(ACTIVITY_LABELS) as ActivityLevel[]).map(level => (
             <TouchableOpacity
@@ -271,7 +302,6 @@ export default function EditProfileScreen() {
           ))}
         </SectionCard>
 
-        {/* Goal */}
         <SectionCard title="🎯 Objetivo">
           <View style={styles.goalRow}>
             {(Object.keys(GOAL_LABELS) as Goal[]).map(g => (
@@ -289,7 +319,6 @@ export default function EditProfileScreen() {
           </View>
         </SectionCard>
 
-        {/* Estimated Calories (Mifflin-St Jeor Result) */}
         {estimatedCalories !== null && (
           <View style={styles.resultCard}>
             <Text style={styles.resultTitle}>⚡ Estimativa Mifflin-St Jeor</Text>
@@ -299,47 +328,38 @@ export default function EditProfileScreen() {
               <Text style={styles.resultDetailText}>
                 Objetivo: <Text style={{ color: theme.colors.primary }}>{GOAL_LABELS[profile.goal].label}</Text>
               </Text>
-              {parseFloat(profile.targetWeightKg) > 0 && parseFloat(profile.weightKg) > 0 && (
-                <Text style={styles.resultDetailText}>
-                  Diferença: <Text style={{ color: theme.colors.calories }}>
-                    {(parseFloat(profile.targetWeightKg) - parseFloat(profile.weightKg)).toFixed(1)} kg
-                  </Text>
-                </Text>
-              )}
             </View>
           </View>
         )}
 
-        {/* Macro Distribution */}
         <SectionCard title="🥗 Distribuição de Macros">
           <Text style={styles.macroHint}>A soma deve ser 100%. Atual: <Text style={{ color: ratioOk ? theme.colors.success : theme.colors.error }}>{totalRatio}%</Text></Text>
           <View style={styles.macroRatioRow}>
             <MacroRatioInput label="Proteína" color={theme.colors.protein} value={proteinRatio} onChangeText={setProteinRatio} />
-            <MacroRatioInput label="Carboidrato" color={theme.colors.carbs} value={carbsRatio} onChangeText={setCarbsRatio} />
+            <MacroRatioInput label="Carbs" color={theme.colors.carbs} value={carbsRatio} onChangeText={setCarbsRatio} />
             <MacroRatioInput label="Gordura" color={theme.colors.fat} value={fatRatio} onChangeText={setFatRatio} />
           </View>
-
-          {estimatedCalories !== null && ratioOk && (
-            <View style={styles.macroPreviewRow}>
-              {[
-                { label: 'Proteína', cal: estimatedCalories, ratio: parseInt(proteinRatio)||0, perG: 4, color: theme.colors.protein },
-                { label: 'Carbs',    cal: estimatedCalories, ratio: parseInt(carbsRatio)||0,   perG: 4, color: theme.colors.carbs },
-                { label: 'Gordura',  cal: estimatedCalories, ratio: parseInt(fatRatio)||0,     perG: 9, color: theme.colors.fat },
-              ].map(m => (
-                <View key={m.label} style={styles.macroPreviewItem}>
-                  <Text style={[styles.macroPreviewValue, { color: m.color }]}>
-                    {Math.round((m.cal * m.ratio / 100) / m.perG)}g
-                  </Text>
-                  <Text style={styles.macroPreviewLabel}>{m.label}</Text>
-                </View>
-              ))}
-            </View>
-          )}
         </SectionCard>
 
-        <View style={{ height: 20 }} />
+        <SectionCard title="💾 Segurança & Backup">
+          <Text style={styles.macroHint}>
+            Exporte seus dados em formato de texto.
+          </Text>
+          <View style={styles.backupActions}>
+            <TouchableOpacity style={styles.backupBtn} onPress={handleExport}>
+              <Download size={16} color={theme.colors.primary} />
+              <Text style={styles.backupBtnText}>Exportar</Text>
+            </TouchableOpacity>
+            <TouchableOpacity 
+              style={[styles.backupBtn, { borderColor: theme.colors.textSecondary + '33' }]} 
+              onPress={() => { setImportMode(true); setBackupString(''); setBackupModalVisible(true); }}
+            >
+              <Upload size={16} color={theme.colors.textSecondary} />
+              <Text style={[styles.backupBtnText, { color: theme.colors.textSecondary }]}>Importar</Text>
+            </TouchableOpacity>
+          </View>
+        </SectionCard>
 
-        {/* Save Button moved inside ScrollView */}
         <View style={styles.inlineAction}>
           <TouchableOpacity
             style={[styles.saveBtn, saved && styles.saveBtnSaved]}
@@ -349,13 +369,64 @@ export default function EditProfileScreen() {
           </TouchableOpacity>
         </View>
 
-        <View style={{ height: 20 }} />
       </ScrollView>
+
+      <Modal visible={backupModalVisible} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalSheet}>
+            <Text style={styles.modalTitle}>{importMode ? 'Importar Dados' : 'Exportar Dados'}</Text>
+            <Text style={styles.modalSubtitle}>
+              {importMode 
+                ? 'Cole abaixo o código de backup.' 
+                : 'Copie o código abaixo e guarde em local seguro.'}
+            </Text>
+
+            <TextInput
+              style={styles.backupInput}
+              multiline
+              numberOfLines={6}
+              value={backupString}
+              onChangeText={setBackupString}
+              placeholder="Cole o código aqui..."
+              placeholderTextColor={theme.colors.textMuted}
+              selectTextOnFocus={!importMode}
+              editable={importMode}
+            />
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity 
+                style={styles.cancelBtn} 
+                onPress={() => setBackupModalVisible(false)}
+              >
+                <Text style={styles.cancelTxt}>Fechar</Text>
+              </TouchableOpacity>
+              
+              {!importMode && (
+                <TouchableOpacity 
+                  style={[styles.confirmBtn, { flex: 1.5, backgroundColor: copied ? theme.colors.success : theme.colors.primary }]} 
+                  onPress={handleCopy}
+                >
+                  {copied ? <CheckCircle2 size={16} color="#fff" /> : <Copy size={16} color="#fff" />}
+                  <Text style={styles.confirmTxt}>{copied ? 'Copiado!' : 'Copiar Código'}</Text>
+                </TouchableOpacity>
+              )}
+              
+              {importMode && (
+                <TouchableOpacity 
+                  style={[styles.confirmBtn, { flex: 1.5 }]} 
+                  onPress={handleImportConfirm}
+                >
+                  <RefreshCw size={16} color="#fff" />
+                  <Text style={styles.confirmTxt}>Restaurar</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          </View>
+        </View>
+      </Modal>
     </KeyboardAvoidingView>
   );
 }
-
-// ── Sub-components ────────────────────────────────────────────────────────
 
 function SectionCard({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -383,16 +454,7 @@ const sectionStyles = StyleSheet.create({
   },
 });
 
-interface InputFieldProps {
-  label: string;
-  placeholder: string;
-  value: string;
-  onChangeText: (v: string) => void;
-  numeric?: boolean;
-  unit?: string;
-}
-
-function InputField({ label, placeholder, value, onChangeText, numeric, unit }: InputFieldProps) {
+function InputField({ label, placeholder, value, onChangeText, numeric, unit }: any) {
   const [focused, setFocused] = useState(false);
   return (
     <View style={inputStyles.container}>
@@ -416,13 +478,7 @@ function InputField({ label, placeholder, value, onChangeText, numeric, unit }: 
 
 const inputStyles = StyleSheet.create({
   container: { marginBottom: theme.spacing.m },
-  label: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: theme.colors.textMuted,
-    letterSpacing: 1,
-    marginBottom: 5,
-  },
+  label: { fontSize: 10, fontWeight: '700', color: theme.colors.textMuted, letterSpacing: 1, marginBottom: 5 },
   wrapper: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -433,20 +489,11 @@ const inputStyles = StyleSheet.create({
     paddingHorizontal: theme.spacing.m,
   },
   focused: { borderColor: theme.colors.primary },
-  input: {
-    flex: 1,
-    color: theme.colors.text,
-    fontSize: theme.fontSize.m,
-    paddingVertical: 12,
-  },
-  unit: {
-    color: theme.colors.textMuted,
-    fontSize: theme.fontSize.s,
-    fontWeight: '600',
-  },
+  input: { flex: 1, color: theme.colors.text, fontSize: theme.fontSize.m, paddingVertical: 12 },
+  unit: { color: theme.colors.textMuted, fontSize: theme.fontSize.s, fontWeight: '600' },
 });
 
-function MacroRatioInput({ label, color, value, onChangeText }: { label: string; color: string; value: string; onChangeText: (v: string) => void }) {
+function MacroRatioInput({ label, color, value, onChangeText }: any) {
   const [focused, setFocused] = useState(false);
   return (
     <View style={macroInputStyles.container}>
@@ -469,7 +516,7 @@ function MacroRatioInput({ label, color, value, onChangeText }: { label: string;
 
 const macroInputStyles = StyleSheet.create({
   container: { flex: 1, alignItems: 'center' },
-  label: { fontSize: 10, fontWeight: '700', marginBottom: 6, letterSpacing: 0.5 },
+  label: { fontSize: 10, fontWeight: '700', marginBottom: 6 },
   wrapper: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -482,259 +529,85 @@ const macroInputStyles = StyleSheet.create({
     paddingHorizontal: 8,
     width: '100%',
   },
-  input: {
-    fontSize: 22,
-    fontWeight: '800',
-    textAlign: 'center',
-    minWidth: 40,
-  },
-  percent: {
-    fontSize: 14,
-    color: theme.colors.textMuted,
-    fontWeight: '600',
-    marginLeft: 2,
-    alignSelf: 'flex-end',
-    marginBottom: 2,
-  },
+  input: { fontSize: 22, fontWeight: '800', textAlign: 'center', minWidth: 40 },
+  percent: { fontSize: 14, color: theme.colors.textMuted, fontWeight: '600', marginLeft: 2, alignSelf: 'flex-end', marginBottom: 2 },
 });
 
-// ── Main Styles ────────────────────────────────────────────────────────────
-
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
+  screen: { flex: 1, backgroundColor: theme.colors.background },
   scroll: { flex: 1 },
-  scrollContent: {
-    paddingHorizontal: theme.spacing.m,
-  },
-
-  pageHeader: {
-    marginBottom: theme.spacing.l,
-  },
-  pageTitle: {
-    fontSize: theme.fontSize.xxl,
-    fontWeight: '800',
-    color: theme.colors.text,
-    letterSpacing: -0.5,
-  },
-  pageSubtitle: {
-    fontSize: theme.fontSize.s,
-    color: theme.colors.textMuted,
-    marginTop: 4,
-  },
-
-  fieldLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: theme.colors.textMuted,
-    letterSpacing: 1,
-    marginBottom: 8,
-  },
-
-  // Sex
-  sexRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginBottom: theme.spacing.m,
-  },
+  scrollContent: { paddingHorizontal: theme.spacing.m },
+  pageHeader: { marginBottom: theme.spacing.l },
+  pageTitle: { fontSize: theme.fontSize.xxl, fontWeight: '800', color: theme.colors.text, letterSpacing: -0.5 },
+  pageSubtitle: { fontSize: theme.fontSize.s, color: theme.colors.textMuted, marginTop: 4 },
+  fieldLabel: { fontSize: 10, fontWeight: '700', color: theme.colors.textMuted, letterSpacing: 1, marginBottom: 8 },
+  sexRow: { flexDirection: 'row', gap: 10, marginBottom: theme.spacing.m },
   sexBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 12,
-    borderRadius: theme.borderRadius.m,
-    backgroundColor: theme.colors.surfaceSelected,
-    borderWidth: 1.5,
-    borderColor: theme.colors.borderLight,
+    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+    paddingVertical: 12, borderRadius: theme.borderRadius.m, backgroundColor: theme.colors.surfaceSelected,
+    borderWidth: 1.5, borderColor: theme.colors.borderLight,
   },
-  sexBtnActive: {
-    borderColor: theme.colors.primary,
-    backgroundColor: theme.colors.primaryGlow,
-  },
-  sexBtnIcon: {
-    fontSize: 18,
-    color: theme.colors.textSecondary,
-  },
-  sexBtnLabel: {
-    fontSize: theme.fontSize.s,
-    fontWeight: '600',
-    color: theme.colors.textMuted,
-  },
-  sexBtnLabelActive: {
-    color: theme.colors.primary,
-  },
-
-  threeCol: {
-    flexDirection: 'row',
-  },
-
-  // Activity
+  sexBtnActive: { borderColor: theme.colors.primary, backgroundColor: theme.colors.primaryGlow },
+  sexBtnIcon: { fontSize: 18, color: theme.colors.textSecondary },
+  sexBtnLabel: { fontSize: theme.fontSize.s, fontWeight: '600', color: theme.colors.textMuted },
+  sexBtnLabelActive: { color: theme.colors.primary },
+  threeCol: { flexDirection: 'row' },
   activityRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: theme.borderRadius.m,
-    marginBottom: 6,
-    backgroundColor: theme.colors.surfaceSelected,
-    gap: 10,
+    flexDirection: 'row', alignItems: 'center', paddingVertical: 10, paddingHorizontal: 12,
+    borderRadius: theme.borderRadius.m, marginBottom: 6, backgroundColor: theme.colors.surfaceSelected, gap: 10,
   },
-  activityRowActive: {
-    backgroundColor: theme.colors.primaryGlow,
-  },
-  radioCircle: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    borderWidth: 2,
-    borderColor: theme.colors.borderLight,
-  },
-  radioFilled: {
-    borderColor: theme.colors.primary,
-    backgroundColor: theme.colors.primary,
-  },
-  activityLabel: {
-    flex: 1,
-    fontSize: theme.fontSize.s,
-    color: theme.colors.textMuted,
-  },
-  activityLabelActive: {
-    color: theme.colors.primary,
-    fontWeight: '600',
-  },
-  activityFactor: {
-    fontSize: 11,
-    color: theme.colors.textMuted,
-    fontWeight: '700',
-  },
-
-  // Goal
-  goalRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
+  activityRowActive: { backgroundColor: theme.colors.primaryGlow },
+  radioCircle: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: theme.colors.borderLight },
+  radioFilled: { borderColor: theme.colors.primary, backgroundColor: theme.colors.primary },
+  activityLabel: { flex: 1, fontSize: theme.fontSize.s, color: theme.colors.textMuted },
+  activityLabelActive: { color: theme.colors.primary, fontWeight: '600' },
+  activityFactor: { fontSize: 11, color: theme.colors.textMuted, fontWeight: '700' },
+  goalRow: { flexDirection: 'row', gap: 8 },
   goalBtn: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 12,
-    borderRadius: theme.borderRadius.m,
-    backgroundColor: theme.colors.surfaceSelected,
-    borderWidth: 1.5,
-    borderColor: theme.colors.borderLight,
-    gap: 4,
+    flex: 1, alignItems: 'center', paddingVertical: 12, borderRadius: theme.borderRadius.m,
+    backgroundColor: theme.colors.surfaceSelected, borderWidth: 1.5, borderColor: theme.colors.borderLight, gap: 4,
   },
-  goalBtnActive: {
-    borderColor: theme.colors.primary,
-    backgroundColor: theme.colors.primaryGlow,
-  },
+  goalBtnActive: { borderColor: theme.colors.primary, backgroundColor: theme.colors.primaryGlow },
   goalEmoji: { fontSize: 22 },
-  goalLabel: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: theme.colors.textMuted,
-    textAlign: 'center',
-  },
-  goalLabelActive: {
-    color: theme.colors.primary,
-  },
-
-  // Result Card
+  goalLabel: { fontSize: 10, fontWeight: '600', color: theme.colors.textMuted, textAlign: 'center' },
+  goalLabelActive: { color: theme.colors.primary },
   resultCard: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.borderRadius.xl,
-    padding: theme.spacing.l,
-    marginBottom: theme.spacing.m,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: theme.colors.primary + '44',
-    shadowColor: theme.colors.primary,
-    shadowOpacity: 0.15,
-    shadowRadius: 16,
-    elevation: 6,
+    backgroundColor: theme.colors.surface, borderRadius: theme.borderRadius.xl, padding: theme.spacing.l,
+    marginBottom: theme.spacing.m, alignItems: 'center', borderWidth: 1, borderColor: theme.colors.primary + '44',
   },
-  resultTitle: {
-    fontSize: theme.fontSize.s,
-    fontWeight: '700',
-    color: theme.colors.textSecondary,
-    marginBottom: 8,
-    letterSpacing: 0.5,
-  },
-  resultCalories: {
-    fontSize: 54,
-    fontWeight: '900',
-    color: theme.colors.text,
-    letterSpacing: -2,
-  },
-  resultUnit: {
-    fontSize: theme.fontSize.s,
-    color: theme.colors.textMuted,
-    marginTop: 2,
-    marginBottom: 12,
-  },
-  resultDetails: {
-    flexDirection: 'row',
-    gap: 20,
-  },
-  resultDetailText: {
-    fontSize: theme.fontSize.xs,
-    color: theme.colors.textSecondary,
-  },
-
-  // Macro ratios
-  macroHint: {
-    fontSize: theme.fontSize.xs,
-    color: theme.colors.textMuted,
-    marginBottom: theme.spacing.m,
-    textAlign: 'center',
-  },
-  macroRatioRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: theme.spacing.m,
-  },
-  macroPreviewRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    backgroundColor: theme.colors.surfaceSelected,
-    borderRadius: theme.borderRadius.m,
-    padding: theme.spacing.m,
-  },
-  macroPreviewItem: { alignItems: 'center' },
-  macroPreviewValue: {
-    fontSize: theme.fontSize.xl,
-    fontWeight: '800',
-  },
-  macroPreviewLabel: {
-    fontSize: 10,
-    color: theme.colors.textMuted,
-    marginTop: 2,
-  },
-
-  // Bottom
-  inlineAction: {
-    paddingHorizontal: theme.spacing.m,
-    marginBottom: theme.spacing.m,
-  },
+  resultTitle: { fontSize: theme.fontSize.s, fontWeight: '700', color: theme.colors.textSecondary, marginBottom: 8 },
+  resultCalories: { fontSize: 54, fontWeight: '900', color: theme.colors.text, letterSpacing: -2 },
+  resultUnit: { fontSize: theme.fontSize.s, color: theme.colors.textMuted, marginTop: 2, marginBottom: 12 },
+  resultDetails: { flexDirection: 'row', gap: 20 },
+  resultDetailText: { fontSize: theme.fontSize.xs, color: theme.colors.textSecondary },
+  macroHint: { fontSize: theme.fontSize.xs, color: theme.colors.textMuted, marginBottom: theme.spacing.m, textAlign: 'center' },
+  macroRatioRow: { flexDirection: 'row', gap: 8, marginBottom: theme.spacing.m },
+  inlineAction: { paddingHorizontal: theme.spacing.m, marginBottom: theme.spacing.m },
   saveBtn: {
-    backgroundColor: theme.colors.primary,
-    padding: theme.spacing.m,
-    borderRadius: theme.borderRadius.l,
-    alignItems: 'center',
-    shadowColor: theme.colors.primary,
-    shadowOpacity: 0.5,
-    shadowRadius: 12,
-    elevation: 8,
+    backgroundColor: theme.colors.primary, padding: theme.spacing.m, borderRadius: theme.borderRadius.l,
+    alignItems: 'center', shadowColor: theme.colors.primary, shadowOpacity: 0.5, shadowRadius: 12, elevation: 8,
   },
-  saveBtnSaved: {
-    backgroundColor: theme.colors.success,
+  saveBtnSaved: { backgroundColor: theme.colors.success },
+  saveBtnText: { color: '#fff', fontSize: theme.fontSize.l, fontWeight: '800' },
+  backupActions: { flexDirection: 'row', gap: 12 },
+  backupBtn: {
+    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    paddingVertical: 12, borderRadius: theme.borderRadius.m, borderWidth: 1, borderColor: theme.colors.primary + '44',
+    backgroundColor: theme.colors.surfaceSelected,
   },
-  saveBtnText: {
-    color: '#fff',
-    fontSize: theme.fontSize.l,
-    fontWeight: '800',
+  backupBtnText: { fontSize: theme.fontSize.s, fontWeight: '700', color: theme.colors.primary },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'center', padding: theme.spacing.m },
+  modalSheet: { backgroundColor: theme.colors.surface, borderRadius: theme.borderRadius.xl, padding: theme.spacing.l, borderWidth: 1, borderColor: theme.colors.borderLight },
+  modalTitle: { fontSize: theme.fontSize.xl, fontWeight: '800', color: theme.colors.text, marginBottom: 8 },
+  modalSubtitle: { fontSize: theme.fontSize.s, color: theme.colors.textMuted, marginBottom: 20, lineHeight: 18 },
+  backupInput: {
+    backgroundColor: theme.colors.background, borderRadius: theme.borderRadius.m, padding: theme.spacing.m,
+    color: theme.colors.textSecondary, fontSize: 12, fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
+    textAlignVertical: 'top', marginBottom: 20, borderWidth: 1, borderColor: theme.colors.borderLight,
   },
+  modalActions: { flexDirection: 'row', gap: 12 },
+  cancelBtn: { flex: 1, paddingVertical: 14, alignItems: 'center', borderRadius: theme.borderRadius.l, backgroundColor: theme.colors.surfaceSelected },
+  cancelTxt: { color: theme.colors.textSecondary, fontWeight: '700' },
+  confirmBtn: { flex: 1, backgroundColor: theme.colors.primary, paddingVertical: 14, borderRadius: theme.borderRadius.l, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  confirmTxt: { color: '#fff', fontWeight: '800' },
 });

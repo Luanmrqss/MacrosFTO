@@ -80,6 +80,8 @@ interface MacrosContextType {
   addCustomMeal: (meal: Omit<CustomMeal, 'id'>) => Promise<void>;
   updateCustomMeal: (id: string, meal: Omit<CustomMeal, 'id'>) => Promise<void>;
   deleteCustomMeal: (id: string) => Promise<void>;
+  exportData: () => Promise<string>;
+  importData: (json: string) => Promise<boolean>;
   isLoading: boolean;
 }
 
@@ -100,18 +102,18 @@ const DEFAULT_TARGETS: Targets = {
   fat: 65,
 };
 
-const DEFAULT_MEALS: Meals = {
+const getEmptyMeals = (): Meals => ({
   breakfast: [],
   lunch: [],
   dinner: [],
   snacks: [],
-};
+});
 
 const DEFAULT_MEAL_METADATA: MealMetadata = {
-  breakfast: { name: 'Café da Manhã', color: '#4ADE80' }, // theme.colors.protein
-  lunch: { name: 'Almoço', color: '#60A5FA' },             // theme.colors.carbs
-  dinner: { name: 'Jantar', color: '#8FAEEB' },            // theme.colors.secondary
-  snacks: { name: 'Lanches', color: '#FBBF24' },           // theme.colors.fat
+  breakfast: { name: 'Café da Manhã', color: '#4ADE80' },
+  lunch: { name: 'Almoço', color: '#60A5FA' },
+  dinner: { name: 'Jantar', color: '#8FAEEB' },
+  snacks: { name: 'Lanches', color: '#FBBF24' },
 };
 
 interface Props {
@@ -120,7 +122,7 @@ interface Props {
 
 export const MacrosProvider: React.FC<Props> = ({ children }) => {
   const [targets, setTargetsState] = useState<Targets>(DEFAULT_TARGETS);
-  const [meals, setMeals] = useState<Meals>(DEFAULT_MEALS);
+  const [meals, setMeals] = useState<Meals>(getEmptyMeals());
   const [customFoods, setCustomFoods] = useState<Food[]>([]);
   const [customMeals, setCustomMeals] = useState<CustomMeal[]>([]);
   const [mealMetadata, setMealMetadata] = useState<MealMetadata>(DEFAULT_MEAL_METADATA);
@@ -147,7 +149,7 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
       if (dailyData) {
         setMeals(JSON.parse(dailyData));
       } else {
-        setMeals(DEFAULT_MEALS);
+        setMeals(getEmptyMeals());
       }
 
       const storedMeta = await AsyncStorage.getItem('meal_metadata');
@@ -187,17 +189,18 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
   };
 
   const addFoodToMeal = (mealKey: MealKey, food: Food, amountGrams: number) => {
-    const multiplier = amountGrams / 100;
     const eatenFood: EatenFood = {
-      id: Date.now().toString(),
       ...food,
+      id: Math.random().toString(36).substr(2, 9),
       amountGrams,
-      calories: Math.round(food.calories * multiplier),
-      protein:  Math.round(food.protein  * multiplier),
-      carbs:    Math.round(food.carbs    * multiplier),
-      fat:      Math.round(food.fat      * multiplier),
+      // Calculate macros for the specific amount
+      calories: Math.round((food.calories * amountGrams) / 100),
+      protein:  Math.round((food.protein * amountGrams) / 100),
+      carbs:    Math.round((food.carbs * amountGrams) / 100),
+      fat:      Math.round((food.fat * amountGrams) / 100),
     };
-    const newMeals: Meals = {
+
+    const newMeals = {
       ...meals,
       [mealKey]: [...meals[mealKey], eatenFood],
     };
@@ -205,7 +208,7 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
   };
 
   const removeFoodFromMeal = (mealKey: MealKey, eatenFoodId: string) => {
-    const newMeals: Meals = {
+    const newMeals = {
       ...meals,
       [mealKey]: meals[mealKey].filter(f => f.id !== eatenFoodId),
     };
@@ -213,77 +216,102 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
   };
 
   const updateFoodInMeal = (mealKey: MealKey, eatenFoodId: string, newAmountGrams: number) => {
-    const newMeals: Meals = {
+    const newMeals = {
       ...meals,
       [mealKey]: meals[mealKey].map(f => {
-        if (f.id !== eatenFoodId) return f;
-        const multiplier = newAmountGrams / 100;
-        const baseMultiplier = 100 / f.amountGrams;
-        return {
-          ...f,
-          amountGrams: newAmountGrams,
-          calories: Math.round(f.calories * baseMultiplier * multiplier),
-          protein:  Math.round(f.protein  * baseMultiplier * multiplier),
-          carbs:    Math.round(f.carbs    * baseMultiplier * multiplier),
-          fat:      Math.round(f.fat      * baseMultiplier * multiplier),
-        };
+        if (f.id === eatenFoodId) {
+          const baseMult = 100 / f.amountGrams;
+          const cal100 = f.calories * baseMult;
+          const prot100 = f.protein * baseMult;
+          const carb100 = f.carbs * baseMult;
+          const fat100 = f.fat * baseMult;
+
+          return {
+            ...f,
+            amountGrams: newAmountGrams,
+            calories: Math.round((cal100 * newAmountGrams) / 100),
+            protein:  Math.round((prot100 * newAmountGrams) / 100),
+            carbs:    Math.round((carb100 * newAmountGrams) / 100),
+            fat:      Math.round((fat100 * newAmountGrams) / 100),
+          };
+        }
+        return f;
       }),
     };
     saveData(newMeals);
   };
 
   const addCustomFood = async (food: Omit<Food, 'id'>) => {
-    const newFood: Food = { ...food, id: Date.now().toString() };
-    const newFoodsList = [...customFoods, newFood];
-    setCustomFoods(newFoodsList);
-    try {
-      await AsyncStorage.setItem('custom_foods', JSON.stringify(newFoodsList));
-    } catch (e) {
-      console.error('Failed to save custom food', e);
-    }
+    const newFood: Food = { ...food, id: Math.random().toString(36).substr(2, 9) };
+    const newList = [...customFoods, newFood];
+    setCustomFoods(newList);
+    await AsyncStorage.setItem('custom_foods', JSON.stringify(newList));
   };
 
   const updateCustomFood = async (id: string, food: Omit<Food, 'id'>) => {
-    const newFoodsList = customFoods.map(f => f.id === id ? { ...food, id } : f);
-    setCustomFoods(newFoodsList);
-    try {
-      await AsyncStorage.setItem('custom_foods', JSON.stringify(newFoodsList));
-    } catch (e) {
-      console.error('Failed to update custom food', e);
-    }
+    const newList = customFoods.map(f => (f.id === id ? { ...food, id } : f));
+    setCustomFoods(newList);
+    await AsyncStorage.setItem('custom_foods', JSON.stringify(newList));
   };
 
   const deleteCustomFood = async (id: string) => {
-    const newFoodsList = customFoods.filter(f => f.id !== id);
-    setCustomFoods(newFoodsList);
-    try {
-      await AsyncStorage.setItem('custom_foods', JSON.stringify(newFoodsList));
-    } catch (e) {
-      console.error('Failed to delete custom food', e);
-    }
-  };
-
-  const saveMealsLib = async (list: CustomMeal[]) => {
-    setCustomMeals(list);
-    try {
-      await AsyncStorage.setItem('custom_meals_lib', JSON.stringify(list));
-    } catch (e) {
-      console.error('Failed to save meals lib', e);
-    }
+    const newList = customFoods.filter(f => f.id !== id);
+    setCustomFoods(newList);
+    await AsyncStorage.setItem('custom_foods', JSON.stringify(newList));
   };
 
   const addCustomMeal = async (meal: Omit<CustomMeal, 'id'>) => {
-    const newMeal: CustomMeal = { ...meal, id: Date.now().toString() };
-    await saveMealsLib([...customMeals, newMeal]);
+    const newMeal: CustomMeal = { ...meal, id: Math.random().toString(36).substr(2, 9) };
+    const newList = [...customMeals, newMeal];
+    setCustomMeals(newList);
+    await AsyncStorage.setItem('custom_meals_lib', JSON.stringify(newList));
   };
 
   const updateCustomMeal = async (id: string, meal: Omit<CustomMeal, 'id'>) => {
-    const updated = customMeals.map(m => m.id === id ? { ...meal, id } : m);
-    await saveMealsLib(updated);
+    const newList = customMeals.map(m => (m.id === id ? { ...meal, id } : m));
+    setCustomMeals(newList);
+    await AsyncStorage.setItem('custom_meals_lib', JSON.stringify(newList));
   };
 
   const deleteCustomMeal = async (id: string) => {
-    await saveMealsLib(customMeals.filter(m => m.id !== id));
+    const newList = customMeals.filter(m => m.id !== id);
+    setCustomMeals(newList);
+    await AsyncStorage.setItem('custom_meals_lib', JSON.stringify(newList));
+  };
+
+  const exportData = async () => {
+    const data = {
+      targets,
+      customFoods,
+      customMeals,
+      mealMetadata,
+    };
+    return JSON.stringify(data);
+  };
+
+  const importData = async (json: string) => {
+    try {
+      const data = JSON.parse(json);
+      if (data.targets) {
+        setTargets(data.targets);
+      }
+      if (data.customFoods) {
+        setCustomFoods(data.customFoods);
+        await AsyncStorage.setItem('custom_foods', JSON.stringify(data.customFoods));
+      }
+      if (data.customMeals) {
+        setCustomMeals(data.customMeals);
+        await AsyncStorage.setItem('custom_meals_lib', JSON.stringify(data.customMeals));
+      }
+      if (data.mealMetadata) {
+        setMealMetadata(data.mealMetadata);
+        await AsyncStorage.setItem('meal_metadata', JSON.stringify(data.mealMetadata));
+      }
+      return true;
+    } catch (e) {
+      console.error('Import failed', e);
+      return false;
+    }
   };
 
   return (
@@ -292,6 +320,8 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
         targets,
         setTargets,
         meals,
+        mealMetadata,
+        updateMealMetadata,
         customFoods,
         customMeals,
         addFoodToMeal,
@@ -303,8 +333,8 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
         addCustomMeal,
         updateCustomMeal,
         deleteCustomMeal,
-        mealMetadata,
-        updateMealMetadata,
+        exportData,
+        importData,
         isLoading,
       }}
     >
