@@ -13,6 +13,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { MacrosProvider } from "./src/context/MacrosContext";
 import AddCustomFoodScreen from "./src/screens/AddCustomFoodScreen";
+import EditProfileScreen from "./src/screens/EditProfileScreen";
 import HomeScreen from "./src/screens/HomeScreen";
 import LibraryScreen from "./src/screens/LibraryScreen";
 import ProfileScreen from "./src/screens/ProfileScreen";
@@ -28,7 +29,8 @@ export type RootStackParamList = {
   ProfileTab: undefined;
   Search: { mealName: string; mealKey: string };
   AddCustom: undefined;
-  Profile: undefined;
+  ProfileTabScreen: undefined;
+  EditProfile: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -179,12 +181,11 @@ export default function App() {
               }}
             />
             <Stack.Screen
-              name="Profile"
-              component={ProfileScreen}
+              name="EditProfile"
+              component={EditProfileScreen}
               options={{
-                title: "Meu Perfil",
+                title: "Editar Perfil",
                 headerBackTitle: "Voltar",
-                headerShown: false,
               }}
             />
           </Stack.Navigator>

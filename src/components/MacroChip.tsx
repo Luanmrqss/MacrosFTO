@@ -31,23 +31,23 @@ export default function MacroChip({ label, current, target, color, unit = 'g' }:
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    paddingHorizontal: 4,
+    paddingHorizontal: 2,
   },
   header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-end',
-    marginBottom: 5,
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    marginBottom: 6,
   },
   label: {
-    fontSize: 9,
-    fontWeight: '700',
+    fontSize: 8,
+    fontWeight: '800',
     color: theme.colors.textSecondary,
-    letterSpacing: 0.8,
+    letterSpacing: 0.5,
+    marginBottom: 2,
   },
   values: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 12,
+    fontWeight: '800',
   },
   target: {
     fontSize: 10,

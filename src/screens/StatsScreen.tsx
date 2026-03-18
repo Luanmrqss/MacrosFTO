@@ -1,25 +1,754 @@
-import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { theme } from '../styles/theme';
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
-export default function StatsScreen() {
+import {
+  CalendarDays,
+  Flame,
+  TrendingDown,
+  TrendingUp,
+  Zap,
+} from "lucide-react-native";
+import React, { useCallback, useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  Dimensions,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, {
+  Defs,
+  Line,
+  LinearGradient,
+  Path,
+  Rect,
+  Stop,
+  Text as SvgText,
+} from "react-native-svg";
+import { useMacros } from "../context/MacrosContext";
+import { theme } from "../styles/theme";
+
+const { width } = Dimensions.get("window");
+const CHART_H = 140;
+const CHART_W = width - 64; // 16px padding each side + 16px inside card
+
+type Period = "7D" | "30D" | "3M";
+
+interface DayData {
+  dateKey: string; // YYYY-MM-DD
+  label: string; // "Seg", "17/3", etc.
+  calories: number;
+}
+
+// ─────────────────────────────────────────
+// Helpers
+// ─────────────────────────────────────────
+function subtractDays(date: Date, days: number): Date {
+  const d = new Date(date);
+  d.setDate(d.getDate() - days);
+  return d;
+}
+
+function toKey(date: Date): string {
+  return date.toISOString().split("T")[0];
+}
+
+const WEEK_LABELS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+
+function buildDateRange(period: Period): Date[] {
+  const today = new Date();
+  const count = period === "7D" ? 7 : period === "30D" ? 30 : 90;
+  return Array.from({ length: count }, (_, i) =>
+    subtractDays(today, count - 1 - i)
+  );
+}
+
+// ─────────────────────────────────────────
+// Bar Chart (calorias 7 dias)
+// ─────────────────────────────────────────
+function CaloriesBarChart({
+  data,
+  target,
+}: {
+  data: DayData[];
+  target: number;
+}) {
+  const displayData = data.slice(-7);
+  const maxVal = Math.max(...displayData.map((d) => d.calories), target, 1);
+  const barW = (CHART_W - (displayData.length - 1) * 6) / displayData.length;
+  const targetY = CHART_H - (target / maxVal) * CHART_H;
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.text}>Estatísticas em Breve</Text>
+    <View style={styles.chartBox}>
+      <Svg height={CHART_H + 28} width={CHART_W}>
+        <Defs>
+          <LinearGradient id="barHit" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={theme.colors.primary} stopOpacity="1" />
+            <Stop
+              offset="1"
+              stopColor={theme.colors.primary}
+              stopOpacity="0.4"
+            />
+          </LinearGradient>
+          <LinearGradient id="barMiss" x1="0" y1="0" x2="0" y2="1">
+            <Stop
+              offset="0"
+              stopColor={theme.colors.textMuted}
+              stopOpacity="0.6"
+            />
+            <Stop
+              offset="1"
+              stopColor={theme.colors.textMuted}
+              stopOpacity="0.2"
+            />
+          </LinearGradient>
+        </Defs>
+
+        {/* Target line */}
+        <Line
+          x1={0}
+          y1={targetY}
+          x2={CHART_W}
+          y2={targetY}
+          stroke={theme.colors.calories}
+          strokeWidth={1.5}
+          strokeDasharray="5,4"
+        />
+        <SvgText
+          x={CHART_W - 2}
+          y={targetY - 4}
+          fontSize={9}
+          fill={theme.colors.calories}
+          textAnchor="end"
+        >
+          meta
+        </SvgText>
+
+        {/* Bars */}
+        {displayData.map((d, i) => {
+          const hasData = d.calories > 0;
+          const barH = hasData ? Math.max((d.calories / maxVal) * CHART_H, 2) : 2;
+          const x = i * (barW + 6);
+          const y = CHART_H - barH;
+          const hit = d.calories >= target * 0.92;
+          return (
+            <React.Fragment key={d.dateKey}>
+              <Rect
+                x={x}
+                y={y}
+                width={barW}
+                height={barH}
+                rx={5}
+                fill={hasData ? (hit ? "url(#barHit)" : "url(#barMiss)") : theme.colors.surfaceElevated}
+              />
+              <SvgText
+                x={x + barW / 2}
+                y={CHART_H + 14}
+                fontSize={9}
+                fontWeight="700"
+                fill={theme.colors.textSecondary}
+                textAnchor="middle"
+              >
+                {d.label}
+              </SvgText>
+            </React.Fragment>
+          );
+        })}
+      </Svg>
+    </View>
+  );
+}
+
+// ─────────────────────────────────────────
+// Weekly Balance Chart (line)
+// ─────────────────────────────────────────
+function WeeklyBalanceLine({ data, target }: { data: DayData[]; target: number }) {
+  const displayData = data.slice(-7);
+  // daily balance = calories - target
+  const balances = displayData.map((d) => d.calories - target);
+  const midY = CHART_H / 2;
+
+  // Cumulative balance for line chart (only counting days with data)
+  const cumulative: number[] = [];
+  displayData.reduce((acc, d, i) => {
+    const dailyBal = d.calories > 0 ? d.calories - target : 0;
+    cumulative[i] = acc + dailyBal;
+    return acc + dailyBal;
+  }, 0);
+
+  const absMax = Math.max(...cumulative.map(Math.abs), 1);
+  const points = cumulative.map((v, i) => ({
+    x:
+      displayData.length > 1
+        ? (i * CHART_W) / (displayData.length - 1)
+        : CHART_W / 2,
+    y: midY - (v / absMax) * midY * 0.85,
+  }));
+
+  const pathD =
+    points.length > 1
+      ? `M ${points.map((p) => `${p.x},${p.y}`).join(" L ")}`
+      : "";
+
+  const isDeficit = cumulative[cumulative.length - 1] <= 0;
+
+  return (
+    <View style={styles.chartBox}>
+      <Svg height={CHART_H + 28} width={CHART_W}>
+        <Defs>
+          <LinearGradient id="lineGradD" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={theme.colors.success} stopOpacity="1" />
+            <Stop
+              offset="1"
+              stopColor={theme.colors.success}
+              stopOpacity="0.1"
+            />
+          </LinearGradient>
+          <LinearGradient id="lineGradS" x1="0" y1="0" x2="0" y2="1">
+            <Stop
+              offset="0"
+              stopColor={theme.colors.calories}
+              stopOpacity="0.1"
+            />
+            <Stop
+              offset="1"
+              stopColor={theme.colors.calories}
+              stopOpacity="1"
+            />
+          </LinearGradient>
+        </Defs>
+
+        {/* Zero axis */}
+        <Line
+          x1={0}
+          y1={midY}
+          x2={CHART_W}
+          y2={midY}
+          stroke={theme.colors.borderLight}
+          strokeWidth={1}
+          strokeDasharray="4,4"
+        />
+
+        {/* Gradient fill under/over zero */}
+        {points.length > 1 && (
+          <Path
+            d={`${pathD} L ${points[points.length - 1].x},${midY} L ${points[0].x},${midY} Z`}
+            fill={isDeficit ? "url(#lineGradD)" : "url(#lineGradS)"}
+            opacity={0.35}
+          />
+        )}
+
+        {/* Line */}
+        <Path
+          d={pathD}
+          fill="none"
+          stroke={isDeficit ? theme.colors.success : theme.colors.calories}
+          strokeWidth={2.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+
+        {/* Labels */}
+        {displayData.map((d, i) => {
+          const x =
+            displayData.length > 1
+              ? (i * CHART_W) / (displayData.length - 1)
+              : CHART_W / 2;
+          return (
+            <SvgText
+              key={d.dateKey}
+              x={x}
+              y={CHART_H + 14}
+              fontSize={9}
+              fontWeight="700"
+              fill={theme.colors.textSecondary}
+              textAnchor="middle"
+            >
+              {d.label}
+            </SvgText>
+          );
+        })}
+      </Svg>
+    </View>
+  );
+}
+
+// ─────────────────────────────────────────
+// Main Screen
+// ─────────────────────────────────────────
+export default function StatsScreen() {
+  const insets = useSafeAreaInsets();
+  const { targets } = useMacros();
+
+  const [period, setPeriod] = useState<Period>("7D");
+  const [loading, setLoading] = useState(true);
+  const [historyData, setHistoryData] = useState<DayData[]>([]);
+
+  // ── Load historical data ──────────────────
+  const loadHistory = useCallback(async (p: Period) => {
+    setLoading(true);
+    const dates = buildDateRange(p);
+
+    const results: DayData[] = await Promise.all(
+      dates.map(async (date) => {
+        const key = toKey(date);
+        try {
+          const raw = await AsyncStorage.getItem(`daily_${key}`);
+          let calories = 0;
+          if (raw) {
+            const mealsObj = JSON.parse(raw);
+            Object.values(mealsObj).forEach((foods: any) => {
+              (foods as any[]).forEach((f: any) => {
+                calories += f.calories || 0;
+              });
+            });
+          }
+          const dayOfWeek = date.getDay();
+          const label =
+            p === "7D"
+              ? WEEK_LABELS[dayOfWeek]
+              : `${date.getDate()}/${date.getMonth() + 1}`;
+          return { dateKey: key, label, calories };
+        } catch {
+          return {
+            dateKey: key,
+            label: WEEK_LABELS[date.getDay()],
+            calories: 0,
+          };
+        }
+      })
+    );
+
+    setHistoryData(results);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    loadHistory(period);
+  }, [period, loadHistory]);
+
+  // ── Derived stats ─────────────────────────
+  const daysWithData = historyData.filter((d) => d.calories > 0);
+  const totalCalories = daysWithData.reduce((s, d) => s + d.calories, 0);
+  const avgCalories =
+    daysWithData.length > 0 ? Math.round(totalCalories / daysWithData.length) : 0;
+  const weeklyBalance = daysWithData.reduce(
+    (s, d) => s + (d.calories - targets.calories),
+    0
+  );
+  const daysOnTarget = daysWithData.filter(
+    (d) => Math.abs(d.calories - targets.calories) <= targets.calories * 0.08
+  ).length;
+  const consistency =
+    historyData.length > 0
+      ? Math.round((daysWithData.length / historyData.length) * 100)
+      : 0;
+
+  const PERIODS: Period[] = ["7D", "30D", "3M"];
+
+  return (
+    <View style={[styles.screen, { paddingTop: insets.top }]}>
+      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+
+      <ScrollView
+        style={styles.scroll}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: insets.bottom + 24 },
+        ]}
+      >
+        {/* ── Header ── */}
+        <View style={styles.header}>
+          <View>
+            <Text style={styles.headerTitle}>Estatísticas</Text>
+            <Text style={styles.headerSub}>Análise do seu progresso</Text>
+          </View>
+          <View style={styles.headerIcon}>
+            <CalendarDays
+              size={22}
+              color={theme.colors.primary}
+              strokeWidth={2}
+            />
+          </View>
+        </View>
+
+        {/* ── Seção 4: Period Selector ── */}
+        <View style={styles.periodRow}>
+          {PERIODS.map((p) => (
+            <TouchableOpacity
+              key={p}
+              style={[styles.periodBtn, period === p && styles.periodBtnActive]}
+              onPress={() => setPeriod(p)}
+              activeOpacity={0.7}
+            >
+              <Text
+                style={[
+                  styles.periodLabel,
+                  period === p && styles.periodLabelActive,
+                ]}
+              >
+                {p}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {loading ? (
+          <View style={styles.loaderBox}>
+            <ActivityIndicator color={theme.colors.primary} size="large" />
+            <Text style={styles.loaderText}>Carregando dados...</Text>
+          </View>
+        ) : (
+          <>
+            {/* ── Seção 1: Visão Geral ── */}
+            <Text style={styles.sectionTitle}>Visão Geral</Text>
+
+            <View style={styles.overviewGrid}>
+              {/* Avg calories */}
+              <View style={[styles.overviewCard, { flex: 1 }]}>
+                <View style={[styles.overviewIconBg, { backgroundColor: theme.colors.calories + "22" }]}>
+                  <Flame size={18} color={theme.colors.calories} strokeWidth={2} />
+                </View>
+                <Text style={styles.overviewValue}>
+                  {avgCalories > 0 ? avgCalories.toLocaleString() : "--"}
+                </Text>
+                <Text style={styles.overviewLabel}>Média diária</Text>
+                <Text style={styles.overviewSub}>kcal/dia</Text>
+              </View>
+
+              {/* Days on target */}
+              <View style={[styles.overviewCard, { flex: 1 }]}>
+                <View style={[styles.overviewIconBg, { backgroundColor: theme.colors.success + "22" }]}>
+                  <Zap size={18} color={theme.colors.success} strokeWidth={2} />
+                </View>
+                <Text style={[styles.overviewValue, { color: theme.colors.success }]}>
+                  {daysWithData.length > 0 ? daysOnTarget : "--"}
+                </Text>
+                <Text style={styles.overviewLabel}>Na meta</Text>
+                <Text style={styles.overviewSub}>dias registrados</Text>
+              </View>
+            </View>
+
+            {/* Weekly balance summary card */}
+            <View style={styles.balanceSummaryCard}>
+              {weeklyBalance <= 0 ? (
+                <TrendingDown size={20} color={theme.colors.success} strokeWidth={2} />
+              ) : (
+                <TrendingUp size={20} color={theme.colors.calories} strokeWidth={2} />
+              )}
+              <View style={styles.balanceSummaryText}>
+                <Text style={styles.balanceSummaryTitle}>
+                  Balanço do período
+                </Text>
+                <Text style={styles.balanceSummaryDetail}>
+                  {daysWithData.length > 0
+                    ? `${daysWithData.length} dias registrados • ${consistency}% de consistência`
+                    : "Nenhum dado registrado ainda"}
+                </Text>
+              </View>
+              <View style={styles.balanceSummaryRight}>
+                <Text
+                  style={[
+                    styles.balanceSummaryValue,
+                    {
+                      color:
+                        weeklyBalance <= 0
+                          ? theme.colors.success
+                          : theme.colors.calories,
+                    },
+                  ]}
+                >
+                  {weeklyBalance <= 0 ? "" : "+"}
+                  {daysWithData.length > 0 ? weeklyBalance.toLocaleString() : "0"}
+                </Text>
+                <Text style={styles.balanceSummaryUnit}>kcal</Text>
+              </View>
+            </View>
+
+            {/* ── Seção 2: Calorias por dia ── */}
+            <Text style={[styles.sectionTitle, { marginTop: theme.spacing.l }]}>
+              Calorias por Dia
+            </Text>
+            <View style={styles.chartCard}>
+              <View style={styles.chartCardHeader}>
+                <View>
+                  <Text style={styles.chartCardTitle}>Consumo diário</Text>
+                  <Text style={styles.chartCardSub}>
+                    Meta:{" "}
+                    <Text style={{ color: theme.colors.calories }}>
+                      {targets.calories} kcal
+                    </Text>
+                  </Text>
+                </View>
+                <View style={styles.legendRow}>
+                  <View style={[styles.legendDot, { backgroundColor: theme.colors.primary }]} />
+                  <Text style={styles.legendTxt}>Na meta</Text>
+                  <View style={[styles.legendDot, { backgroundColor: theme.colors.textMuted }]} />
+                  <Text style={styles.legendTxt}>Abaixo</Text>
+                </View>
+              </View>
+              <CaloriesBarChart data={historyData} target={targets.calories} />
+            </View>
+
+            {/* ── Seção 2: Balanço semanal ── */}
+            <Text style={[styles.sectionTitle, { marginTop: theme.spacing.l }]}>
+              Balanço Calórico Acumulado
+            </Text>
+            <View style={styles.chartCard}>
+              <View style={styles.chartCardHeader}>
+                <View>
+                  <Text style={styles.chartCardTitle}>Saldo vs. Meta</Text>
+                  <Text style={styles.chartCardSub}>
+                    Abaixo da linha = déficit 🎯
+                  </Text>
+                </View>
+                <View style={styles.balanceBadge}>
+                  <Text
+                    style={[
+                      styles.balanceBadgeText,
+                      {
+                        color:
+                          weeklyBalance <= 0
+                            ? theme.colors.success
+                            : theme.colors.calories,
+                      },
+                    ]}
+                  >
+                    {weeklyBalance <= 0 ? "↓ Déficit" : "↑ Superávit"}
+                  </Text>
+                </View>
+              </View>
+              <WeeklyBalanceLine data={historyData} target={targets.calories} />
+            </View>
+          </>
+        )}
+      </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  screen: {
     flex: 1,
     backgroundColor: theme.colors.background,
-    justifyContent: 'center',
-    alignItems: 'center',
   },
-  text: {
+  scroll: { flex: 1 },
+  scrollContent: {
+    paddingHorizontal: theme.spacing.m,
+    paddingTop: 12,
+  },
+
+  // ── Header ──
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: theme.spacing.m,
+  },
+  headerTitle: {
+    fontSize: theme.fontSize.xxl,
+    fontWeight: "800",
+    color: theme.colors.text,
+    letterSpacing: -0.5,
+  },
+  headerSub: {
+    fontSize: theme.fontSize.s,
     color: theme.colors.textSecondary,
+    marginTop: 2,
+  },
+  headerIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: theme.colors.primaryGlow,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: theme.colors.borderLight,
+  },
+
+  // ── Period Selector ──
+  periodRow: {
+    flexDirection: "row",
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.borderRadius.full,
+    padding: 4,
+    marginBottom: theme.spacing.l,
+    borderWidth: 1,
+    borderColor: theme.colors.borderLight,
+  },
+  periodBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    alignItems: "center",
+    borderRadius: theme.borderRadius.full,
+  },
+  periodBtnActive: {
+    backgroundColor: theme.colors.primary,
+    shadowColor: theme.colors.primary,
+    shadowOpacity: 0.4,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  periodLabel: {
+    fontSize: theme.fontSize.s,
+    fontWeight: "700",
+    color: theme.colors.textMuted,
+  },
+  periodLabelActive: {
+    color: "#fff",
+  },
+
+  // ── Loader ──
+  loaderBox: {
+    alignItems: "center",
+    paddingVertical: 60,
+    gap: 12,
+  },
+  loaderText: {
+    color: theme.colors.textSecondary,
+    fontSize: theme.fontSize.s,
+  },
+
+  // ── Section Title ──
+  sectionTitle: {
     fontSize: theme.fontSize.l,
-    fontWeight: '600',
+    fontWeight: "700",
+    color: theme.colors.text,
+    marginBottom: theme.spacing.s,
+  },
+
+  // ── Overview Grid ──
+  overviewGrid: {
+    flexDirection: "row",
+    gap: 12,
+    marginBottom: 12,
+  },
+  overviewCard: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.borderRadius.l,
+    padding: theme.spacing.m,
+    borderWidth: 1,
+    borderColor: theme.colors.borderLight,
+    gap: 4,
+  },
+  overviewIconBg: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 6,
+  },
+  overviewValue: {
+    fontSize: 26,
+    fontWeight: "900",
+    color: theme.colors.text,
+    letterSpacing: -1,
+  },
+  overviewLabel: {
+    fontSize: theme.fontSize.s,
+    fontWeight: "700",
+    color: theme.colors.text,
+  },
+  overviewSub: {
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textMuted,
+  },
+
+  // ── Balance Summary Card ──
+  balanceSummaryCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.borderRadius.l,
+    padding: theme.spacing.m,
+    borderWidth: 1,
+    borderColor: theme.colors.borderLight,
+    gap: 12,
+    marginBottom: 4,
+  },
+  balanceSummaryText: {
+    flex: 1,
+  },
+  balanceSummaryTitle: {
+    fontSize: theme.fontSize.m,
+    fontWeight: "700",
+    color: theme.colors.text,
+  },
+  balanceSummaryDetail: {
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textMuted,
+    marginTop: 2,
+  },
+  balanceSummaryRight: {
+    alignItems: "flex-end",
+  },
+  balanceSummaryValue: {
+    fontSize: theme.fontSize.xl,
+    fontWeight: "900",
+    letterSpacing: -0.5,
+  },
+  balanceSummaryUnit: {
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textMuted,
+    fontWeight: "600",
+  },
+
+  // ── Chart Card ──
+  chartCard: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.borderRadius.l,
+    padding: theme.spacing.m,
+    borderWidth: 1,
+    borderColor: theme.colors.borderLight,
+  },
+  chartCardHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    marginBottom: theme.spacing.m,
+  },
+  chartCardTitle: {
+    fontSize: theme.fontSize.m,
+    fontWeight: "700",
+    color: theme.colors.text,
+  },
+  chartCardSub: {
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textMuted,
+    marginTop: 2,
+  },
+  chartBox: {
+    alignItems: "center",
+  },
+  legendRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  legendDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+  },
+  legendTxt: {
+    fontSize: 10,
+    color: theme.colors.textSecondary,
+    marginRight: 4,
+  },
+  balanceBadge: {
+    backgroundColor: theme.colors.surfaceElevated,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: theme.borderRadius.full,
+  },
+  balanceBadgeText: {
+    fontSize: theme.fontSize.xs,
+    fontWeight: "800",
   },
 });

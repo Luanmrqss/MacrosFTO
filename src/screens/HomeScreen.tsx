@@ -40,10 +40,10 @@ const MEAL_META: {
   Icon: React.ComponentType<any>;
   color: string;
 }[] = [
-  { key: "breakfast", name: "Café da Manhã", Icon: Sunset, color: "#F59E0B" },
-  { key: "lunch", name: "Almoço", Icon: UtensilsCrossed, color: "#34D399" },
-  { key: "dinner", name: "Jantar", Icon: Moon, color: "#60A5FA" },
-  { key: "snacks", name: "Lanches", Icon: Cookie, color: "#F472B6" },
+  { key: "breakfast", name: "Café da Manhã", Icon: Sunset, color: theme.colors.protein },
+  { key: "lunch", name: "Almoço", Icon: UtensilsCrossed, color: theme.colors.carbs },
+  { key: "dinner", name: "Jantar", Icon: Moon, color: theme.colors.secondary },
+  { key: "snacks", name: "Lanches", Icon: Cookie, color: theme.colors.fat },
 ];
 
 interface EditState {
@@ -65,7 +65,7 @@ export default function HomeScreen() {
       carbs = 0,
       fat = 0;
     Object.values(meals).forEach((mealFoods) =>
-      mealFoods.forEach((f) => {
+      mealFoods.forEach((f: EatenFood) => {
         cals += f.calories || 0;
         prot += f.protein || 0;
         carbs += f.carbs || 0;
@@ -244,8 +244,8 @@ export default function HomeScreen() {
           >
             <User
               size={20}
-              color={theme.colors.textSecondary}
-              strokeWidth={2}
+              color={theme.colors.background}
+              strokeWidth={2.5}
             />
           </TouchableOpacity>
         </View>
@@ -266,14 +266,12 @@ export default function HomeScreen() {
               target={targets.protein}
               color={theme.colors.protein}
             />
-            <View style={styles.macroDivider} />
             <MacroChip
               label="Carboidrato"
               current={totals.carbs}
               target={targets.carbs}
               color={theme.colors.carbs}
             />
-            <View style={styles.macroDivider} />
             <MacroChip
               label="Gordura"
               current={totals.fat}
@@ -423,9 +421,7 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1.5,
-    borderColor: theme.colors.borderLight,
+    backgroundColor: theme.colors.primary,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -434,7 +430,8 @@ const styles = StyleSheet.create({
   ringCard: {
     backgroundColor: theme.colors.surface,
     borderRadius: theme.borderRadius.xl,
-    padding: theme.spacing.l,
+    paddingHorizontal: theme.spacing.m,
+    paddingVertical: theme.spacing.l,
     alignItems: "center",
     marginBottom: theme.spacing.m,
     borderWidth: 1,
@@ -445,13 +442,10 @@ const styles = StyleSheet.create({
     marginTop: theme.spacing.l,
     width: "100%",
     alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
   },
-  macroDivider: {
-    width: 1,
-    height: 30,
-    backgroundColor: theme.colors.borderLight,
-    marginHorizontal: 4,
-  },
+
 
   // ── Section ──
   sectionHeader: {

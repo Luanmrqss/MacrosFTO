@@ -24,8 +24,8 @@ export default function CalorieRing({ consumed, target, size = 180 }: CalorieRin
       <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
         <Defs>
           <LinearGradient id="calorieGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-            <Stop offset="0%" stopColor="#A855F7" stopOpacity="1" />
-            <Stop offset="100%" stopColor="#6366F1" stopOpacity="1" />
+            <Stop offset="0%" stopColor={theme.colors.gradientStart} stopOpacity="1" />
+            <Stop offset="100%" stopColor={theme.colors.gradientEnd} stopOpacity="1" />
           </LinearGradient>
         </Defs>
         <G rotation={-90} origin={`${center}, ${center}`}>
