@@ -1,50 +1,109 @@
-# Welcome to your Expo app 👋
+# 🥗 MacrosFTO
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+![License](https://img.shields.io/badge/license-MIT-blue.svg)
+![Expo](https://img.shields.io/badge/Expo-54.0-black?logo=expo&logoColor=white)
+![React Native](https://img.shields.io/badge/React_Native-0.81.5-61DAFB?logo=react&logoColor=black)
 
-## Get started
+**MacrosFTO** é um aplicativo moderno e elegante para controle de nutrição e exercícios, desenvolvido com React Native e Expo. Focado em uma experiência de usuário premium com um design Dark Mode sofisticado.
 
-1. Install dependencies
+---
 
+## ✨ Funcionalidades
+
+- **🚀 Controle de Calorias**: Visualize seu progresso diário com um anel de calorias interativo.
+- **🥩 Tracking de Macros**: Acompanhe Proteínas, Carboidratos e Gorduras de forma individualizada.
+- **🍱 Gestão de Refeições**: Organize seu dia em Café da Manhã, Almoço, Jantar e Lanches.
+- **🔍 Busca de Alimentos**: Encontre alimentos e adicione-os rapidamente às suas refeições.
+- **➕ Alimentos Personalizados**: Crie seus próprios alimentos caso não os encontre na busca.
+- **🔥 Registro de Exercícios**: Adicione atividades físicas e veja o impacto direto no seu balanço calórico.
+- **👤 Perfil Personalizado**: Configure suas metas e informações pessoais para cálculos precisos.
+
+---
+
+## 🎨 Design System
+
+O aplicativo utiliza um tema escuro (Dark Mode) com uma paleta de cores cuidadosamente selecionada:
+- **Background**: `#12121E` (Profundo)
+- **Primary**: `#B8A1E6` (Lavanda Suave)
+- **Macros**: Cores vibrantes para fácil identificação visual.
+
+---
+
+## 🛠️ Tecnologias Utilizadas
+
+- **Framework**: [Expo](https://expo.dev/) (SDK 54)
+- **Base**: [React Native](https://reactnative.dev/)
+- **Navegação**: React Navigation (Bottom Tabs, Native Stack)
+- **Armazenamento**: AsyncStorage para persistência local rápida.
+- **Ícones**: Lucide React Native.
+- **UI/Estilização**: StyleSheet nativo com sistema de tokens de design.
+
+---
+
+## 🚀 Como Executar o Projeto
+
+### Pré-requisitos
+- Node.js instalado.
+- Expo Go no seu celular ou um emulador Android/iOS configurado.
+
+### Passo a Passo
+
+1. **Clone o repositório**
+   ```bash
+   git clone https://github.com/seu-usuario/MacrosFTO.git
+   cd MacrosFTO
+   ```
+
+2. **Instale as dependências**
    ```bash
    npm install
    ```
 
-2. Start the app
-
+3. **Inicie o servidor de desenvolvimento**
    ```bash
    npx expo start
    ```
 
-In the output, you'll find options to open the app in a
+No terminal, escaneie o código QR com o app **Expo Go** ou pressione `a` para Android ou `i` para iOS.
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+---
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+## 🛠️ Build & Distribuição (EAS)
 
-## Get a fresh project
+Este projeto está configurado com [EAS Build](https://docs.expo.dev/build/introduction/):
 
-When you're ready, run:
+- **Build para Android (AAB)**:
+  ```bash
+  npm run build:android
+  ```
+- **Build para Android (APK - Preview)**:
+  ```bash
+  npm run build:apk
+  ```
 
-```bash
-npm run reset-project
+---
+
+## 📂 Estrutura de Pastas
+
+```text
+MacrosFTO/
+├── assets/             # Imagens, ícones e splash
+├── src/
+│   ├── components/     # Componentes reutilizáveis (Anéis, Chips, etc)
+│   ├── context/        # MacrosContext para gerenciamento de estado global
+│   ├── screens/        # Telas principais da aplicação
+│   ├── services/       # Lógica de persistência e APIs
+│   ├── styles/         # Temas e definições de design
+│   └── utils/          # Funções utilitárias
+├── App.tsx             # Ponto de entrada e Navegação
+└── app.json            # Configuração do Expo
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+---
 
-## Learn more
+## 📄 Licença
+Este projeto está sob a licença [MIT](LICENSE).
 
-To learn more about developing your project with Expo, look at the following resources:
+---
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Feito com ❤️ por [Luan](https://github.com/Luanmrqss)
