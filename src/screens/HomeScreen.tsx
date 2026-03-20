@@ -3,7 +3,9 @@ import { NavigationProp, useNavigation } from "@react-navigation/native";
 import {
   Check,
   Cookie,
+  Droplet,
   Flame,
+  Minus,
   Moon,
   Pencil,
   Plus,
@@ -57,6 +59,9 @@ export default function HomeScreen() {
     exercises,
     addExercise,
     removeExercise,
+    waterIntake,
+    addWater,
+    setWater,
   } = useMacros();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
@@ -353,6 +358,7 @@ export default function HomeScreen() {
           </View>
         </View>
 
+
         {/* Meals Section */}
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Minhas Refeições</Text>
@@ -366,6 +372,67 @@ export default function HomeScreen() {
         </View>
 
         {Object.keys(mealMetadata).map((key) => renderMealCard(key as MealKey))}
+
+        {/* Hydration Section */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Hidratação</Text>
+          <View style={styles.sectionActionBtn}>
+            <Droplet size={13} color={theme.colors.secondary} strokeWidth={2.5} />
+            <Text style={[styles.sectionAction, { color: theme.colors.secondary }]}>
+              {targets.water}ml meta
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.waterCard}>
+          <View style={styles.waterHeader}>
+            <View style={styles.waterInfo}>
+              <View style={[styles.waterIconBg, { backgroundColor: theme.colors.secondary + "22" }]}>
+                <Droplet size={20} color={theme.colors.secondary} fill={theme.colors.secondary} />
+              </View>
+              <View>
+                <Text style={styles.waterTitle}>
+                  {waterIntake} <Text style={styles.waterUnit}>ml</Text>
+                </Text>
+                <Text style={styles.waterSubtitle}>Restam {Math.max(0, targets.water - waterIntake)}ml</Text>
+              </View>
+            </View>
+            <View style={styles.waterActions}>
+              <TouchableOpacity 
+                style={styles.waterBtnSmall} 
+                onPress={() => addWater(-200)}
+                activeOpacity={0.7}
+              >
+                <Minus size={16} color={theme.colors.textMuted} strokeWidth={2.5} />
+              </TouchableOpacity>
+              <TouchableOpacity 
+                style={styles.waterBtn} 
+                onPress={() => addWater(200)}
+                activeOpacity={0.7}
+              >
+                <Plus size={16} color="#fff" strokeWidth={3} />
+                <Text style={styles.waterBtnText}>200ml</Text>
+              </TouchableOpacity>
+              <TouchableOpacity 
+                style={[styles.waterBtn, { backgroundColor: theme.colors.secondary + "44" }]} 
+                onPress={() => addWater(500)}
+                activeOpacity={0.7}
+              >
+                <Plus size={16} color={theme.colors.secondary} strokeWidth={3} />
+                <Text style={[styles.waterBtnText, { color: theme.colors.secondary }]}>500ml</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+          
+          <View style={styles.waterProgressTrack}>
+            <View 
+              style={[
+                styles.waterProgressFill, 
+                { width: `${Math.min(100, (waterIntake / targets.water) * 100)}%` }
+              ]} 
+            />
+          </View>
+        </View>
 
         {/* Separator for Exercises */}
         <View style={styles.sectionHeader}>
@@ -1118,5 +1185,89 @@ const styles = StyleSheet.create({
   },
   exerciseTypeBtnTextActive: {
     color: theme.colors.primary,
+  },
+
+  // ── Water Tracking ──
+  waterCard: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.borderRadius.l,
+    padding: theme.spacing.m,
+    marginBottom: theme.spacing.m,
+    borderWidth: 1,
+    borderColor: theme.colors.borderLight,
+  },
+  waterHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 16,
+  },
+  waterInfo: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  waterIconBg: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  waterTitle: {
+    fontSize: 22,
+    fontWeight: "900",
+    color: theme.colors.text,
+  },
+  waterUnit: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: theme.colors.textMuted,
+  },
+  waterSubtitle: {
+    fontSize: 12,
+    color: theme.colors.textMuted,
+    marginTop: 2,
+  },
+  waterActions: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  waterBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: theme.colors.surfaceSelected,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 10,
+    gap: 4,
+    borderWidth: 1,
+    borderColor: theme.colors.borderLight,
+  },
+  waterBtnSmall: {
+    width: 36,
+    height: 36,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: theme.colors.surfaceSelected,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: theme.colors.borderLight,
+  },
+  waterBtnText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: theme.colors.text,
+  },
+  waterProgressTrack: {
+    height: 6,
+    backgroundColor: theme.colors.surfaceSelected,
+    borderRadius: 3,
+    overflow: "hidden",
+  },
+  waterProgressFill: {
+    height: "100%",
+    backgroundColor: theme.colors.secondary,
+    borderRadius: 3,
   },
 });

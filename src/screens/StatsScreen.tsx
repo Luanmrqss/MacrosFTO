@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import {
   CalendarDays,
+  Droplet,
   Flame,
   TrendingDown,
   TrendingUp,
@@ -41,6 +42,7 @@ interface DayData {
   dateKey: string; // YYYY-MM-DD
   label: string; // "Seg", "17/3", etc.
   calories: number;
+  water: number;
 }
 
 // ─────────────────────────────────────────
@@ -143,6 +145,76 @@ function CaloriesBarChart({
                 height={barH}
                 rx={5}
                 fill={hasData ? (hit ? "url(#barHit)" : "url(#barMiss)") : theme.colors.surfaceElevated}
+              />
+              <SvgText
+                x={x + barW / 2}
+                y={CHART_H + 14}
+                fontSize={9}
+                fontWeight="700"
+                fill={theme.colors.textSecondary}
+                textAnchor="middle"
+              >
+                {d.label}
+              </SvgText>
+            </React.Fragment>
+          );
+        })}
+      </Svg>
+    </View>
+  );
+}
+
+// ─────────────────────────────────────────
+// Water Bar Chart
+// ─────────────────────────────────────────
+function WaterBarChart({
+  data,
+  target,
+}: {
+  data: DayData[];
+  target: number;
+}) {
+  const displayData = data.slice(-7);
+  const maxVal = Math.max(...displayData.map((d) => d.water), target, 1);
+  const barW = (CHART_W - (displayData.length - 1) * 6) / displayData.length;
+  const targetY = CHART_H - (target / maxVal) * CHART_H;
+
+  return (
+    <View style={styles.chartBox}>
+      <Svg height={CHART_H + 28} width={CHART_W}>
+        <Defs>
+          <LinearGradient id="waterGrad" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={theme.colors.secondary} stopOpacity="1" />
+            <Stop offset="1" stopColor={theme.colors.secondary} stopOpacity="0.3" />
+          </LinearGradient>
+        </Defs>
+
+        {/* Target line */}
+        <Line
+          x1={0}
+          y1={targetY}
+          x2={CHART_W}
+          y2={targetY}
+          stroke={theme.colors.secondary}
+          strokeWidth={1.5}
+          strokeDasharray="5,4"
+        />
+
+        {/* Bars */}
+        {displayData.map((d, i) => {
+          const hasData = d.water > 0;
+          const barH = hasData ? Math.max((d.water / maxVal) * CHART_H, 2) : 2;
+          const x = i * (barW + 6);
+          const y = CHART_H - barH;
+          return (
+            <React.Fragment key={d.dateKey}>
+              <Rect
+                x={x}
+                y={y}
+                width={barW}
+                height={barH}
+                rx={5}
+                fill={hasData ? "url(#waterGrad)" : theme.colors.surfaceElevated}
               />
               <SvgText
                 x={x + barW / 2}
@@ -306,17 +378,22 @@ export default function StatsScreen() {
               });
             });
           }
+          
+          const rawWater = await AsyncStorage.getItem(`daily_water_${key}`);
+          const water = rawWater ? parseInt(rawWater, 10) || 0 : 0;
+
           const dayOfWeek = date.getDay();
           const label =
             p === "7D"
               ? WEEK_LABELS[dayOfWeek]
               : `${date.getDate()}/${date.getMonth() + 1}`;
-          return { dateKey: key, label, calories };
+          return { dateKey: key, label, calories, water };
         } catch {
           return {
             dateKey: key,
             label: WEEK_LABELS[date.getDay()],
             calories: 0,
+            water: 0,
           };
         }
       })
@@ -331,20 +408,28 @@ export default function StatsScreen() {
   }, [period, loadHistory]);
 
   // ── Derived stats ─────────────────────────
-  const daysWithData = historyData.filter((d) => d.calories > 0);
-  const totalCalories = daysWithData.reduce((s, d) => s + d.calories, 0);
-  const avgCalories =
-    daysWithData.length > 0 ? Math.round(totalCalories / daysWithData.length) : 0;
-  const weeklyBalance = daysWithData.reduce(
-    (s, d) => s + (d.calories - targets.calories),
+  const daysWithData = historyData.filter((d) => d.calories > 0 || d.water > 0);
+  const totalCalories = historyData.reduce((s, d) => s + d.calories, 0);
+  const totalWater = historyData.reduce((s, d) => s + d.water, 0);
+  
+  const activeDaysCount = historyData.filter(d => d.calories > 0).length;
+  const avgCalories = activeDaysCount > 0 ? Math.round(totalCalories / activeDaysCount) : 0;
+  
+  const waterDaysCount = historyData.filter(d => d.water > 0).length;
+  const avgWater = waterDaysCount > 0 ? Math.round(totalWater / waterDaysCount) : 0;
+
+  const weeklyBalance = historyData.reduce(
+    (s, d) => s + (d.calories > 0 ? (d.calories - targets.calories) : 0),
     0
   );
-  const daysOnTarget = daysWithData.filter(
-    (d) => Math.abs(d.calories - targets.calories) <= targets.calories * 0.08
+  
+  const daysOnTarget = historyData.filter(
+    (d) => d.calories > 0 && Math.abs(d.calories - targets.calories) <= targets.calories * 0.08
   ).length;
+  
   const consistency =
     historyData.length > 0
-      ? Math.round((daysWithData.length / historyData.length) * 100)
+      ? Math.round((activeDaysCount / historyData.length) * 100)
       : 0;
 
   const PERIODS: Period[] = ["7D", "30D", "3M"];
@@ -376,7 +461,7 @@ export default function StatsScreen() {
           </View>
         </View>
 
-        {/* ── Seção 4: Period Selector ── */}
+        {/* ── Period Selector ── */}
         <View style={styles.periodRow}>
           {PERIODS.map((p) => (
             <TouchableOpacity
@@ -420,16 +505,16 @@ export default function StatsScreen() {
                 <Text style={styles.overviewSub}>kcal/dia</Text>
               </View>
 
-              {/* Days on target */}
+              {/* Water avg */}
               <View style={[styles.overviewCard, { flex: 1 }]}>
-                <View style={[styles.overviewIconBg, { backgroundColor: theme.colors.success + "22" }]}>
-                  <Zap size={18} color={theme.colors.success} strokeWidth={2} />
+                <View style={[styles.overviewIconBg, { backgroundColor: theme.colors.secondary + "22" }]}>
+                  <Droplet size={18} color={theme.colors.secondary} strokeWidth={2} />
                 </View>
-                <Text style={[styles.overviewValue, { color: theme.colors.success }]}>
-                  {daysWithData.length > 0 ? daysOnTarget : "--"}
+                <Text style={[styles.overviewValue, { color: theme.colors.secondary }]}>
+                  {avgWater > 0 ? avgWater.toLocaleString() : "--"}
                 </Text>
-                <Text style={styles.overviewLabel}>Na meta</Text>
-                <Text style={styles.overviewSub}>dias registrados</Text>
+                <Text style={styles.overviewLabel}>Média Água</Text>
+                <Text style={styles.overviewSub}>ml/dia</Text>
               </View>
             </View>
 
@@ -445,9 +530,7 @@ export default function StatsScreen() {
                   Balanço do período
                 </Text>
                 <Text style={styles.balanceSummaryDetail}>
-                  {daysWithData.length > 0
-                    ? `${daysWithData.length} dias registrados • ${consistency}% de consistência`
-                    : "Nenhum dado registrado ainda"}
+                  {activeDaysCount} dias registrados • {consistency}% de consistência
                 </Text>
               </View>
               <View style={styles.balanceSummaryRight}>
@@ -463,7 +546,7 @@ export default function StatsScreen() {
                   ]}
                 >
                   {weeklyBalance <= 0 ? "" : "+"}
-                  {daysWithData.length > 0 ? weeklyBalance.toLocaleString() : "0"}
+                  {weeklyBalance.toLocaleString()}
                 </Text>
                 <Text style={styles.balanceSummaryUnit}>kcal</Text>
               </View>
@@ -494,7 +577,26 @@ export default function StatsScreen() {
               <CaloriesBarChart data={historyData} target={targets.calories} />
             </View>
 
-            {/* ── Seção 2: Balanço semanal ── */}
+            {/* ── Seção Hydration History ── */}
+            <Text style={[styles.sectionTitle, { marginTop: theme.spacing.l }]}>
+              Histórico de Hidratação
+            </Text>
+            <View style={styles.chartCard}>
+              <View style={styles.chartCardHeader}>
+                <View>
+                  <Text style={styles.chartCardTitle}>Consumo de Água</Text>
+                  <Text style={styles.chartCardSub}>
+                    Meta:{" "}
+                    <Text style={{ color: theme.colors.secondary }}>
+                      {targets.water} ml
+                    </Text>
+                  </Text>
+                </View>
+              </View>
+              <WaterBarChart data={historyData} target={targets.water} />
+            </View>
+
+            {/* ── Seção 3: Balanço semanal ── */}
             <Text style={[styles.sectionTitle, { marginTop: theme.spacing.l }]}>
               Balanço Calórico Acumulado
             </Text>

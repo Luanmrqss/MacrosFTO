@@ -127,6 +127,7 @@ export default function SearchFoodScreen({
     deleteCustomFood,
     addCustomFood,
     showAlert,
+    addCustomMealToDaily,
   } = useMacros();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const initialMealKey = (route?.params?.mealKey || "breakfast") as MealKey;
@@ -156,6 +157,7 @@ export default function SearchFoodScreen({
   const [ingGrams, setIngGrams] = useState("100");
   const [ingApiResults, setIngApiResults] = useState<Food[]>([]);
   const [isSearchingIngApi, setIsSearchingIngApi] = useState(false);
+  const [selectedMealForAdd, setSelectedMealForAdd] = useState<CustomMeal | null>(null);
 
   // ── Food creator state ──
   const [foodCreatorOpen, setFoodCreatorOpen] = useState(false);
@@ -594,6 +596,12 @@ export default function SearchFoodScreen({
           >
             <Trash2 size={14} color={theme.colors.error} strokeWidth={2} />
           </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.quickAddBtn}
+            onPress={() => setSelectedMealForAdd(item)}
+          >
+            <Plus size={18} color={theme.colors.primary} strokeWidth={2.5} />
+          </TouchableOpacity>
         </View>
       </View>
       {item.ingredients.length > 0 && (
@@ -821,6 +829,91 @@ export default function SearchFoodScreen({
           </View>
         </>
       )}
+
+      {/* ── Modal: add meal to daily log (Choose where to add) ── */}
+      <Modal visible={!!selectedMealForAdd} transparent animationType="slide">
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={styles.modalOverlay}
+        >
+          <TouchableOpacity
+            style={{ flex: 1 }}
+            activeOpacity={1}
+            onPress={() => setSelectedMealForAdd(null)}
+          />
+          <View style={[styles.modalSheet, { maxHeight: '80%' }]}>
+            <View style={styles.modalHandle} />
+            <Text style={styles.modalTitle}>{selectedMealForAdd?.name}</Text>
+            <Text style={styles.modalSubtitle}>Adicionar esta refeição a qual horário?</Text>
+            
+            <View style={styles.mealSelectorGrid}>
+              {(Object.keys(mealMetadata) as MealKey[]).map((key) => {
+                const isActive = currentMealKey === key;
+                const info = mealMetadata[key];
+                return (
+                  <TouchableOpacity
+                    key={key}
+                    style={[
+                      styles.mealChip,
+                      isActive && {
+                        backgroundColor: info.color + "25",
+                        borderColor: info.color,
+                      },
+                    ]}
+                    onPress={() => setCurrentMealKey(key)}
+                  >
+                    <Text
+                      style={[
+                        styles.mealChipText,
+                        isActive && { color: info.color },
+                      ]}
+                    >
+                      {info.name}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <View style={styles.previewRow}>
+              {[
+                { l: "Kcal", v: selectedMealForAdd?.totalCalories, c: theme.colors.calories },
+                { l: "P", v: selectedMealForAdd?.totalProtein, c: theme.colors.protein },
+                { l: "C", v: selectedMealForAdd?.totalCarbs, c: theme.colors.carbs },
+                { l: "G", v: selectedMealForAdd?.totalFat, c: theme.colors.fat },
+              ].map(item => (
+                <View key={item.l} style={styles.previewItem}>
+                  <Text style={[styles.previewValue, { color: item.c }]}>{item.v}</Text>
+                  <Text style={styles.previewLabel}>{item.l}</Text>
+                </View>
+              ))}
+            </View>
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={styles.cancelBtn}
+                onPress={() => setSelectedMealForAdd(null)}
+              >
+                <Text style={styles.cancelTxt}>Cancelar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.confirmBtn}
+                onPress={() => {
+                  if (selectedMealForAdd) {
+                    addCustomMealToDaily(currentMealKey, selectedMealForAdd);
+                    setSelectedMealForAdd(null);
+                    navigation.goBack();
+                    showAlert("Sucesso", `${selectedMealForAdd.name} adicionado ao dia!`, "success");
+                  }
+                }}
+              >
+                <Check size={16} color="#fff" strokeWidth={2.5} />
+                <Text style={styles.confirmTxt}>Confirmar</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
 
       {/* ── Modal: add food to daily meal ── */}
       <Modal visible={!!selectedFood} transparent animationType="slide">

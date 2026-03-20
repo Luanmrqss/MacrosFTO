@@ -52,6 +52,7 @@ export interface Targets {
   protein: number;
   carbs: number;
   fat: number;
+  water: number; // in ml
 }
 
 export type MealKey = "breakfast" | "lunch" | "dinner" | "snacks";
@@ -110,6 +111,10 @@ interface MacrosContextType {
   exercises: ExerciseItem[];
   addExercise: (name: string, calories: number) => void;
   removeExercise: (id: string) => void;
+  waterIntake: number;
+  addWater: (ml: number) => void;
+  setWater: (ml: number) => void;
+  addCustomMealToDaily: (mealKey: MealKey, customMeal: CustomMeal) => void;
 }
 
 export const MacrosContext = createContext<MacrosContextType | undefined>(
@@ -129,6 +134,7 @@ const DEFAULT_TARGETS: Targets = {
   protein: 150,
   carbs: 200,
   fat: 65,
+  water: 2500,
 };
 
 const getEmptyMeals = (): Meals => ({
@@ -160,6 +166,7 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
   const [isLoading, setIsLoading] = useState(true);
   const [currentDate] = useState(new Date().toISOString().split("T")[0]);
   const [exercises, setExercises] = useState<ExerciseItem[]>([]);
+  const [waterIntake, setWaterIntake] = useState(0);
   const exerciseCalories = exercises.reduce((sum, ex) => sum + ex.calories, 0);
 
   // Alert State
@@ -217,6 +224,13 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
           setExercises([]);
         }
       }
+
+      const dailyWater = await AsyncStorage.getItem(`daily_water_${currentDate}`);
+      if (dailyWater) {
+        setWaterIntake(parseInt(dailyWater, 10) || 0);
+      } else {
+        setWaterIntake(0);
+      }
     } catch (e) {
       console.error("Failed to load data", e);
     }
@@ -272,6 +286,26 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
     saveExercises(exercises.filter(ex => ex.id !== id));
   };
 
+  const addWater = async (ml: number) => {
+    const newVal = Math.max(0, waterIntake + ml);
+    setWaterIntake(newVal);
+    try {
+      await AsyncStorage.setItem(`daily_water_${currentDate}`, String(newVal));
+    } catch (e) {
+      console.error("Failed to save water", e);
+    }
+  };
+
+  const setWater = async (ml: number) => {
+    const newVal = Math.max(0, ml);
+    setWaterIntake(newVal);
+    try {
+      await AsyncStorage.setItem(`daily_water_${currentDate}`, String(newVal));
+    } catch (e) {
+      console.error("Failed to save water", e);
+    }
+  };
+
   const addFoodToMeal = (mealKey: MealKey, food: Food, amountGrams: number) => {
     const eatenFood: EatenFood = {
       ...food,
@@ -287,6 +321,24 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
     const newMeals = {
       ...meals,
       [mealKey]: [...meals[mealKey], eatenFood],
+    };
+    saveData(newMeals);
+  };
+
+  const addCustomMealToDaily = (mealKey: MealKey, customMeal: CustomMeal) => {
+    const newFoods: EatenFood[] = customMeal.ingredients.map(ing => ({
+      id: Math.random().toString(36).substr(2, 9),
+      name: ing.foodName,
+      amountGrams: ing.amountGrams,
+      calories: Math.round((ing.caloriesPer100 * ing.amountGrams) / 100),
+      protein: Math.round((ing.proteinPer100 * ing.amountGrams) / 100),
+      carbs: Math.round((ing.carbsPer100 * ing.amountGrams) / 100),
+      fat: Math.round((ing.fatPer100 * ing.amountGrams) / 100),
+    }));
+
+    const newMeals = {
+      ...meals,
+      [mealKey]: [...meals[mealKey], ...newFoods],
     };
     saveData(newMeals);
   };
@@ -512,6 +564,10 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
         exercises,
         addExercise,
         removeExercise,
+        waterIntake,
+        addWater,
+        setWater,
+        addCustomMealToDaily,
       }}
     >
       {children}
