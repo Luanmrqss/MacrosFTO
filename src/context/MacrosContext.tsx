@@ -55,13 +55,10 @@ export interface Targets {
   water: number; // in ml
 }
 
-export type MealKey = "breakfast" | "lunch" | "dinner" | "snacks";
+export type MealKey = string;
 
 export interface Meals {
-  breakfast: EatenFood[];
-  lunch: EatenFood[];
-  dinner: EatenFood[];
-  snacks: EatenFood[];
+  [key: string]: EatenFood[];
 }
 
 export interface ExerciseItem {
@@ -73,9 +70,12 @@ export interface ExerciseItem {
 export interface MealInfo {
   name: string;
   color: string;
+  icon: string;
 }
 
-export type MealMetadata = Record<MealKey, MealInfo>;
+export interface MealMetadata {
+  [key: string]: MealInfo;
+}
 
 interface MacrosContextType {
   targets: Targets;
@@ -115,6 +115,8 @@ interface MacrosContextType {
   addWater: (ml: number) => void;
   setWater: (ml: number) => void;
   addCustomMealToDaily: (mealKey: MealKey, customMeal: CustomMeal) => void;
+  addNewMeal: (name: string, color: string, icon: string) => Promise<void>;
+  deleteMeal: (mealKey: MealKey) => Promise<void>;
 }
 
 export const MacrosContext = createContext<MacrosContextType | undefined>(
@@ -145,10 +147,10 @@ const getEmptyMeals = (): Meals => ({
 });
 
 const DEFAULT_MEAL_METADATA: MealMetadata = {
-  breakfast: { name: "Café da Manhã", color: "#4ADE80" },
-  lunch: { name: "Almoço", color: "#60A5FA" },
-  dinner: { name: "Jantar", color: "#8FAEEB" },
-  snacks: { name: "Lanches", color: "#FBBF24" },
+  breakfast: { name: "Café da Manhã", color: "#4ADE80", icon: "Sunset" },
+  lunch: { name: "Almoço", color: "#60A5FA", icon: "UtensilsCrossed" },
+  dinner: { name: "Jantar", color: "#8FAEEB", icon: "Moon" },
+  snacks: { name: "Lanches", color: "#FBBF24", icon: "Cookie" },
 };
 
 interface Props {
@@ -198,15 +200,24 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
       const storedTargets = await AsyncStorage.getItem("user_targets");
       if (storedTargets) setTargetsState(JSON.parse(storedTargets));
 
+      const storedMeta = await AsyncStorage.getItem("meal_metadata");
+      let currentMeta = DEFAULT_MEAL_METADATA;
+      if (storedMeta) {
+        currentMeta = JSON.parse(storedMeta);
+        setMealMetadata(currentMeta);
+      }
+
       const dailyData = await AsyncStorage.getItem(`daily_${currentDate}`);
       if (dailyData) {
         setMeals(JSON.parse(dailyData));
       } else {
-        setMeals(getEmptyMeals());
+        // Initialize meals with keys from currentMeta
+        const initialMeals: Meals = {};
+        Object.keys(currentMeta).forEach(key => {
+          initialMeals[key] = [];
+        });
+        setMeals(initialMeals);
       }
-
-      const storedMeta = await AsyncStorage.getItem("meal_metadata");
-      if (storedMeta) setMealMetadata(JSON.parse(storedMeta));
 
       const dailyExercises = await AsyncStorage.getItem(`daily_exercises_${currentDate}`);
       if (dailyExercises) {
@@ -568,6 +579,36 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
         addWater,
         setWater,
         addCustomMealToDaily,
+        addNewMeal: async (name, color, icon) => {
+          const key = `meal_${Math.random().toString(36).substr(2, 9)}`;
+          const newMeta = { ...mealMetadata, [key]: { name, color, icon } };
+          setMealMetadata(newMeta);
+          
+          // Also initialize the meals list for this key if it doesn't exist
+          const newMeals = { ...meals, [key]: [] };
+          setMeals(newMeals);
+          
+          try {
+            await AsyncStorage.setItem("meal_metadata", JSON.stringify(newMeta));
+            await AsyncStorage.setItem(`daily_${currentDate}`, JSON.stringify(newMeals));
+          } catch (e) {
+            console.error("Failed to add new meal", e);
+          }
+        },
+        deleteMeal: async (mealKey) => {
+          const { [mealKey]: _, ...newMeta } = mealMetadata;
+          setMealMetadata(newMeta);
+          
+          const { [mealKey]: __, ...newMeals } = meals;
+          setMeals(newMeals);
+          
+          try {
+            await AsyncStorage.setItem("meal_metadata", JSON.stringify(newMeta));
+            await AsyncStorage.setItem(`daily_${currentDate}`, JSON.stringify(newMeals));
+          } catch (e) {
+            console.error("Failed to delete meal", e);
+          }
+        }
       }}
     >
       {children}

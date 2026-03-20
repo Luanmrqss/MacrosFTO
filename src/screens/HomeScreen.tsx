@@ -1,18 +1,29 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { NavigationProp, useNavigation } from "@react-navigation/native";
 import {
+  Apple,
+  Beef,
   Check,
+  Coffee,
   Cookie,
   Droplet,
+  Drumstick,
+  Fish,
   Flame,
+  GlassWater,
+  Grape,
+  Leaf,
   Minus,
   Moon,
   Pencil,
+  Pizza,
   Plus,
+  Sandwich,
   Sunset,
   Trash2,
   User,
   UtensilsCrossed,
+  X,
 } from "lucide-react-native";
 import React, { useEffect, useState } from "react";
 import {
@@ -34,11 +45,25 @@ import MacroChip from "../components/MacroChip";
 import { EatenFood, MealKey, useMacros } from "../context/MacrosContext";
 import { theme } from "../styles/theme";
 
-const MEAL_ICONS: Record<MealKey, React.ComponentType<any>> = {
-  breakfast: Sunset,
-  lunch: UtensilsCrossed,
-  dinner: Moon,
-  snacks: Cookie,
+const AVAILABLE_ICONS = {
+  Sunset,
+  UtensilsCrossed,
+  Moon,
+  Cookie,
+  Coffee,
+  Pizza,
+  Apple,
+  Beef,
+  Fish,
+  Grape,
+  Sandwich,
+  Leaf,
+  Drumstick,
+  Milk: GlassWater, // Fallback to GlassWater if Milk is not available or similar
+};
+
+const getMealIcon = (iconName: string) => {
+  return (AVAILABLE_ICONS as any)[iconName] || UtensilsCrossed;
 };
 
 interface EditState {
@@ -62,6 +87,8 @@ export default function HomeScreen() {
     waterIntake,
     addWater,
     setWater,
+    addNewMeal,
+    deleteMeal,
   } = useMacros();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
@@ -70,6 +97,7 @@ export default function HomeScreen() {
   const [mealEditKey, setMealEditKey] = useState<MealKey | null>(null);
   const [tempMealTitle, setTempMealTitle] = useState("");
   const [tempMealColor, setTempMealColor] = useState("");
+  const [tempMealIcon, setTempMealIcon] = useState("");
   const [userName, setUserName] = useState("Usuário");
 
   const [exerciseEditVisible, setExerciseEditVisible] = useState(false);
@@ -145,6 +173,7 @@ export default function HomeScreen() {
     setMealEditKey(key);
     setTempMealTitle(meta.name);
     setTempMealColor(meta.color);
+    setTempMealIcon(meta.icon || "UtensilsCrossed");
   };
 
   const confirmMealEdit = () => {
@@ -152,6 +181,7 @@ export default function HomeScreen() {
     updateMealMetadata(mealEditKey, {
       name: tempMealTitle,
       color: tempMealColor,
+      icon: tempMealIcon,
     });
     setMealEditKey(null);
   };
@@ -175,7 +205,7 @@ export default function HomeScreen() {
     const meta = mealMetadata[key];
     const mealFoods: EatenFood[] = meals[key] || [];
     const mealCals = mealFoods.reduce((sum, f) => sum + (f.calories || 0), 0);
-    const MealIcon = MEAL_ICONS[key];
+    const MealIcon = getMealIcon(meta.icon);
 
     return (
       <TouchableOpacity
@@ -364,10 +394,10 @@ export default function HomeScreen() {
           <Text style={styles.sectionTitle}>Minhas Refeições</Text>
           <TouchableOpacity
             style={styles.sectionActionBtn}
-            onPress={() => navigation.navigate("ProfileTab")}
+            onPress={() => addNewMeal("Nova Refeição", theme.colors.primary, "UtensilsCrossed")}
           >
-            <User size={13} color={theme.colors.primary} strokeWidth={2.5} />
-            <Text style={styles.sectionAction}>Perfil</Text>
+            <Plus size={13} color={theme.colors.primary} strokeWidth={2.5} />
+            <Text style={styles.sectionAction}>Adicionar Refeição</Text>
           </TouchableOpacity>
         </View>
 
@@ -651,7 +681,7 @@ export default function HomeScreen() {
               keyboardShouldPersistTaps="handled"
             >
               <Text style={styles.modalTitle}>Editar Refeição</Text>
-              <Text style={styles.modalSubtitle}>Nome e Cor</Text>
+              <Text style={styles.modalSubtitle}>Nome, Cor e Ícone</Text>
 
               <View style={styles.editFieldRow}>
                 <Text style={styles.editLabel}>NOME</Text>
@@ -690,20 +720,54 @@ export default function HomeScreen() {
                 ))}
               </View>
 
+              <Text style={styles.editLabel}>ÍCONE</Text>
+              <View style={styles.iconPalette}>
+                {Object.keys(AVAILABLE_ICONS).map((iconName) => {
+                  const IconComp = (AVAILABLE_ICONS as any)[iconName];
+                  const isActive = tempMealIcon === iconName;
+                  return (
+                    <TouchableOpacity
+                      key={iconName}
+                      style={[
+                        styles.iconCircle,
+                        isActive && { backgroundColor: tempMealColor + "22", borderColor: tempMealColor },
+                      ]}
+                      onPress={() => setTempMealIcon(iconName)}
+                    >
+                      <IconComp size={20} color={isActive ? tempMealColor : theme.colors.textMuted} />
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
               <View style={styles.modalActions}>
                 <TouchableOpacity
-                  style={styles.cancelBtn}
-                  onPress={() => setMealEditKey(null)}
+                  style={styles.deleteMealBtn}
+                  onPress={() => {
+                    if (mealEditKey) {
+                      deleteMeal(mealEditKey);
+                      setMealEditKey(null);
+                    }
+                  }}
                 >
-                  <Text style={styles.cancelTxt}>Cancelar</Text>
+                  <Trash2 size={16} color={theme.colors.error} />
                 </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.confirmBtn}
-                  onPress={confirmMealEdit}
-                >
-                  <Check size={16} color="#fff" strokeWidth={2.5} />
-                  <Text style={styles.confirmTxt}>Salvar</Text>
-                </TouchableOpacity>
+
+                <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'flex-end', gap: 12 }}>
+                  <TouchableOpacity
+                    style={styles.cancelBtn}
+                    onPress={() => setMealEditKey(null)}
+                  >
+                    <Text style={styles.cancelTxt}>Cancelar</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.confirmBtn}
+                    onPress={confirmMealEdit}
+                  >
+                    <Check size={16} color="#fff" strokeWidth={2.5} />
+                    <Text style={styles.confirmTxt}>Salvar</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
             </ScrollView>
           </View>
@@ -1269,5 +1333,30 @@ const styles = StyleSheet.create({
     height: "100%",
     backgroundColor: theme.colors.secondary,
     borderRadius: 3,
+  },
+  iconPalette: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 12,
+    marginBottom: theme.spacing.xl,
+    marginTop: 8,
+  },
+  iconCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1.5,
+    borderColor: theme.colors.borderLight,
+    backgroundColor: theme.colors.surfaceSelected,
+  },
+  deleteMealBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: theme.borderRadius.m,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: theme.colors.error + "20",
   },
 });
