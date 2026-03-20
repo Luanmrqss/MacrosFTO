@@ -158,6 +158,7 @@ export default function SearchFoodScreen({
   const [ingApiResults, setIngApiResults] = useState<Food[]>([]);
   const [isSearchingIngApi, setIsSearchingIngApi] = useState(false);
   const [selectedMealForAdd, setSelectedMealForAdd] = useState<CustomMeal | null>(null);
+  const [ingActiveCategory, setIngActiveCategory] = useState("all");
 
   // ── Food creator state ──
   const [foodCreatorOpen, setFoodCreatorOpen] = useState(false);
@@ -334,6 +335,7 @@ export default function SearchFoodScreen({
     setMealName("");
     setIngredients([]);
     setIngFoodSearch("");
+    setIngActiveCategory("all");
     setMealBuilderOpen(true);
   };
 
@@ -342,6 +344,7 @@ export default function SearchFoodScreen({
     setMealName(meal.name);
     setIngredients([...meal.ingredients]);
     setIngFoodSearch("");
+    setIngActiveCategory("all");
     setMealBuilderOpen(true);
   };
 
@@ -433,7 +436,12 @@ export default function SearchFoodScreen({
     ...staticFoodDatabase.filter(
       (f) => !customFoods.some((cf) => cf.name === f.name),
     ),
-  ].filter((f) => f.name.toLowerCase().includes(ingSearch));
+  ].filter((f) => {
+    const matchesSearch = f.name.toLowerCase().includes(ingSearch);
+    if (!matchesSearch) return false;
+    if (ingActiveCategory === "all") return true;
+    return (f as any).category === ingActiveCategory;
+  });
 
   // ─────────────────── Render ───────────────────
 
@@ -1165,6 +1173,46 @@ export default function SearchFoodScreen({
                   onChangeText={setIngFoodSearch}
                   autoCapitalize="none"
                 />
+              </View>
+
+              {/* Category Scroller for Ingredients */}
+              <View style={[styles.categoriesWrapper, { marginHorizontal: 0, marginBottom: 12 }]}>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.categoriesList}
+                >
+                  {FOOD_CATEGORIES.map((cat) => {
+                    const Icon = CATEGORY_ICONS[cat.id] || Zap;
+                    const isActive = ingActiveCategory === cat.id;
+                    return (
+                      <TouchableOpacity
+                        key={cat.id}
+                        style={[
+                          styles.categoryChip,
+                          isActive && styles.categoryChipActive,
+                          { height: 32, paddingVertical: 0 }
+                        ]}
+                        onPress={() => setIngActiveCategory(cat.id)}
+                      >
+                        <Icon
+                          size={12}
+                          color={isActive ? "#fff" : theme.colors.textMuted}
+                          strokeWidth={2.5}
+                        />
+                        <Text
+                          style={[
+                            styles.categoryLabel,
+                            isActive && styles.categoryLabelActive,
+                            { fontSize: 11 }
+                          ]}
+                        >
+                          {cat.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
               </View>
 
               {isSearchingIngApi && (
