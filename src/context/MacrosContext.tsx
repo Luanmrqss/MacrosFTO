@@ -117,6 +117,8 @@ interface MacrosContextType {
   addCustomMealToDaily: (mealKey: MealKey, customMeal: CustomMeal) => void;
   addNewMeal: (name: string, color: string, icon: string) => Promise<void>;
   deleteMeal: (mealKey: MealKey) => Promise<void>;
+  currentDate: string;
+  setCurrentDate: (date: string) => void;
 }
 
 export const MacrosContext = createContext<MacrosContextType | undefined>(
@@ -166,7 +168,7 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
     DEFAULT_MEAL_METADATA,
   );
   const [isLoading, setIsLoading] = useState(true);
-  const [currentDate] = useState(new Date().toISOString().split("T")[0]);
+  const [currentDate, setCurrentDate] = useState(new Date().toISOString().split("T")[0]);
   const [exercises, setExercises] = useState<ExerciseItem[]>([]);
   const [waterIntake, setWaterIntake] = useState(0);
   const exerciseCalories = exercises.reduce((sum, ex) => sum + ex.calories, 0);
@@ -608,6 +610,11 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
           } catch (e) {
             console.error("Failed to delete meal", e);
           }
+        },
+        currentDate,
+        setCurrentDate: (date: string) => {
+          setIsLoading(true);
+          setCurrentDate(date);
         }
       }}
     >
