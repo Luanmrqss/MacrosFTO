@@ -570,7 +570,7 @@ export default function HomeScreen() {
       {/* Edit Food Modal */}
       <Modal visible={!!editState} transparent animationType="slide">
         <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
           style={styles.modalOverlay}
         >
@@ -663,7 +663,7 @@ export default function HomeScreen() {
       {/* Edit Meal Info Modal */}
       <Modal visible={!!mealEditKey} transparent animationType="slide">
         <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
           style={styles.modalOverlay}
         >
@@ -777,7 +777,7 @@ export default function HomeScreen() {
       {/* Exercise Edit Modal */}
       <Modal visible={exerciseEditVisible} transparent animationType="slide">
         <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
           style={styles.modalOverlay}
         >

@@ -841,7 +841,7 @@ export default function SearchFoodScreen({
       {/* ── Modal: add meal to daily log (Choose where to add) ── */}
       <Modal visible={!!selectedMealForAdd} transparent animationType="slide">
         <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.modalOverlay}
         >
           <TouchableOpacity
@@ -926,7 +926,7 @@ export default function SearchFoodScreen({
       {/* ── Modal: add food to daily meal ── */}
       <Modal visible={!!selectedFood} transparent animationType="slide">
         <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
           style={styles.modalOverlay}
         >
@@ -1322,97 +1322,98 @@ export default function SearchFoodScreen({
             </ScrollView>
           </View>
         </View>
+      </Modal>
 
-        {/* ── Modal: gram picker for ingredient ── */}
-        <Modal visible={!!addingIngredient} transparent animationType="fade">
-          <KeyboardAvoidingView
-            behavior={Platform.OS === "ios" ? "padding" : undefined}
-            style={styles.modalOverlay}
-          >
-            <TouchableOpacity
-              style={{ flex: 1 }}
-              activeOpacity={1}
-              onPress={() => setAddingIngredient(null)}
-            />
-            <View style={styles.modalSheet}>
-              <View style={styles.modalHandle} />
-              <Text style={styles.modalTitle}>{addingIngredient?.name}</Text>
-              <Text style={styles.modalSubtitle}>Quantidade em gramas</Text>
-              <View style={styles.gramRow}>
-                <TextInput
-                  style={styles.gramInput}
-                  keyboardType="numeric"
-                  value={ingGrams}
-                  onChangeText={setIngGrams}
-                  maxLength={4}
-                  autoFocus
-                />
-                <Text style={styles.gramUnit}>gramas</Text>
-              </View>
-              {addingIngredient && (
-                <View style={styles.previewRow}>
-                  {[
-                    {
-                      l: "Kcal",
-                      v: Math.round(
-                        (addingIngredient.calories *
-                          (parseInt(ingGrams) || 0)) /
-                          100,
-                      ),
-                      c: theme.colors.calories,
-                    },
-                    {
-                      l: "Prot",
-                      v: Math.round(
-                        (addingIngredient.protein * (parseInt(ingGrams) || 0)) /
-                          100,
-                      ),
-                      c: theme.colors.protein,
-                    },
-                    {
-                      l: "Carb",
-                      v: Math.round(
-                        (addingIngredient.carbs * (parseInt(ingGrams) || 0)) /
-                          100,
-                      ),
-                      c: theme.colors.carbs,
-                    },
-                    {
-                      l: "Gord",
-                      v: Math.round(
-                        (addingIngredient.fat * (parseInt(ingGrams) || 0)) /
-                          100,
-                      ),
-                      c: theme.colors.fat,
-                    },
-                  ].map((item) => (
-                    <View key={item.l} style={styles.previewItem}>
-                      <Text style={[styles.previewValue, { color: item.c }]}>
-                        {item.v}
-                      </Text>
-                      <Text style={styles.previewLabel}>{item.l}</Text>
-                    </View>
-                  ))}
-                </View>
-              )}
-              <View style={styles.modalActions}>
-                <TouchableOpacity
-                  style={styles.cancelBtn}
-                  onPress={() => setAddingIngredient(null)}
-                >
-                  <Text style={styles.cancelTxt}>Cancelar</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.confirmBtn}
-                  onPress={confirmAddIngredient}
-                >
-                  <Plus size={16} color="#fff" strokeWidth={2.5} />
-                  <Text style={styles.confirmTxt}>Adicionar</Text>
-                </TouchableOpacity>
-              </View>
+      {/* ── Modal: gram picker for ingredient ── */}
+      <Modal visible={!!addingIngredient} transparent animationType="slide">
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
+          style={styles.modalOverlay}
+        >
+          <TouchableOpacity
+            style={{ flex: 1 }}
+            activeOpacity={1}
+            onPress={() => setAddingIngredient(null)}
+          />
+          <View style={styles.modalSheet}>
+            <View style={styles.modalHandle} />
+            <Text style={styles.modalTitle}>{addingIngredient?.name}</Text>
+            <Text style={styles.modalSubtitle}>Quantidade em gramas</Text>
+            <View style={styles.gramRow}>
+              <TextInput
+                style={styles.gramInput}
+                keyboardType="numeric"
+                value={ingGrams}
+                onChangeText={setIngGrams}
+                maxLength={4}
+                autoFocus
+              />
+              <Text style={styles.gramUnit}>gramas</Text>
             </View>
-          </KeyboardAvoidingView>
-        </Modal>
+            {addingIngredient && (
+              <View style={styles.previewRow}>
+                {[
+                  {
+                    l: "Kcal",
+                    v: Math.round(
+                      (addingIngredient.calories *
+                        (parseInt(ingGrams) || 0)) /
+                        100,
+                    ),
+                    c: theme.colors.calories,
+                  },
+                  {
+                    l: "Prot",
+                    v: Math.round(
+                      (addingIngredient.protein * (parseInt(ingGrams) || 0)) /
+                        100,
+                    ),
+                    c: theme.colors.protein,
+                  },
+                  {
+                    l: "Carb",
+                    v: Math.round(
+                      (addingIngredient.carbs * (parseInt(ingGrams) || 0)) /
+                        100,
+                    ),
+                    c: theme.colors.carbs,
+                  },
+                  {
+                    l: "Gord",
+                    v: Math.round(
+                      (addingIngredient.fat * (parseInt(ingGrams) || 0)) /
+                        100,
+                    ),
+                    c: theme.colors.fat,
+                  },
+                ].map((item) => (
+                  <View key={item.l} style={styles.previewItem}>
+                    <Text style={[styles.previewValue, { color: item.c }]}>
+                      {item.v}
+                    </Text>
+                    <Text style={styles.previewLabel}>{item.l}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={styles.cancelBtn}
+                onPress={() => setAddingIngredient(null)}
+              >
+                <Text style={styles.cancelTxt}>Cancelar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.confirmBtn}
+                onPress={confirmAddIngredient}
+              >
+                <Plus size={16} color="#fff" strokeWidth={2.5} />
+                <Text style={styles.confirmTxt}>Adicionar</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* ── Modal: Food Creator ── */}
@@ -1657,7 +1658,7 @@ function EditFoodModal({ food, onClose, onSave }: EditFoodModalProps) {
   return (
     <Modal visible={!!food} transparent animationType="slide">
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
         style={styles.modalOverlay}
       >
