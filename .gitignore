@@ -8,6 +8,12 @@ node_modules/
 dist/
 web-build/
 
+# IDEs
+.idea/
+.vscode/
+*.iml
+*.iws
+
 # Native
 .kotlin/
 *.orig.*
@@ -16,21 +22,32 @@ web-build/
 *.p12
 *.key
 *.mobileprovision
+*.keystore
+local.properties
 
 # Metro
 .metro-health-check*
 
-# debug
+# debug and logs
 npm-debug.*
 yarn-debug.*
 yarn-error.*
+*.log
+install_log*.txt
+ls_output.txt
 
 # macOS
 .DS_Store
 *.pem
 
-# local env files
-.env*.local
+# Windows
+Thumbs.db
+desktop.ini
+
+# env files (NEVER commit these)
+.env
+.env.*
+!.env.example
 
 # typescript
 *.tsbuildinfo
