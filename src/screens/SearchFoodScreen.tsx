@@ -31,9 +31,7 @@ import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -53,6 +51,7 @@ import {
 } from "../context/MacrosContext";
 import { FOOD_CATEGORIES, staticFoodDatabase } from "../services/foodDatabase";
 import { searchOpenFoodFacts } from "../services/openFoodFacts";
+import { useKeyboardOffset } from "../hooks/useKeyboardOffset";
 import { theme } from "../styles/theme";
 import { getDominantColor } from "../utils/foodUtils";
 
@@ -115,6 +114,7 @@ export default function SearchFoodScreen({
   route?: SearchFoodScreenRouteProp;
 }) {
   const insets = useSafeAreaInsets();
+  const keyboardHeight = useKeyboardOffset();
   const {
     customFoods,
     customMeals,
@@ -840,16 +840,13 @@ export default function SearchFoodScreen({
 
       {/* ── Modal: add meal to daily log (Choose where to add) ── */}
       <Modal visible={!!selectedMealForAdd} transparent animationType="slide">
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.modalOverlay}
-        >
+        <View style={styles.modalOverlay}>
           <TouchableOpacity
             style={{ flex: 1 }}
             activeOpacity={1}
             onPress={() => setSelectedMealForAdd(null)}
           />
-          <View style={[styles.modalSheet, { maxHeight: '80%' }]}>
+          <View style={[styles.modalSheet, { maxHeight: '80%', marginBottom: keyboardHeight }]}>
             <View style={styles.modalHandle} />
             <Text style={styles.modalTitle}>{selectedMealForAdd?.name}</Text>
             <Text style={styles.modalSubtitle}>Adicionar esta refeição a qual horário?</Text>
@@ -920,22 +917,18 @@ export default function SearchFoodScreen({
               </TouchableOpacity>
             </View>
           </View>
-        </KeyboardAvoidingView>
+        </View>
       </Modal>
 
       {/* ── Modal: add food to daily meal ── */}
       <Modal visible={!!selectedFood} transparent animationType="slide">
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
-          style={styles.modalOverlay}
-        >
+        <View style={styles.modalOverlay}>
           <TouchableOpacity
             style={{ flex: 1 }}
             activeOpacity={1}
             onPress={() => setSelectedFood(null)}
           />
-          <View style={[styles.modalSheet, { maxHeight: '90%' }]}>
+          <View style={[styles.modalSheet, { maxHeight: '90%', marginBottom: keyboardHeight }]}>
             <View style={styles.modalHandle} />
             <ScrollView 
               showsVerticalScrollIndicator={false}
@@ -1038,7 +1031,7 @@ export default function SearchFoodScreen({
               </View>
             </ScrollView>
           </View>
-        </KeyboardAvoidingView>
+        </View>
       </Modal>
 
       {/* ── Modal: edit food in library ── */}
@@ -1326,17 +1319,13 @@ export default function SearchFoodScreen({
 
       {/* ── Modal: gram picker for ingredient ── */}
       <Modal visible={!!addingIngredient} transparent animationType="slide">
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
-          style={styles.modalOverlay}
-        >
+        <View style={styles.modalOverlay}>
           <TouchableOpacity
             style={{ flex: 1 }}
             activeOpacity={1}
             onPress={() => setAddingIngredient(null)}
           />
-          <View style={styles.modalSheet}>
+          <View style={[styles.modalSheet, { marginBottom: keyboardHeight }]}>
             <View style={styles.modalHandle} />
             <Text style={styles.modalTitle}>{addingIngredient?.name}</Text>
             <Text style={styles.modalSubtitle}>Quantidade em gramas</Text>
@@ -1413,17 +1402,13 @@ export default function SearchFoodScreen({
               </TouchableOpacity>
             </View>
           </View>
-        </KeyboardAvoidingView>
+        </View>
       </Modal>
 
       {/* ── Modal: Food Creator ── */}
       <Modal visible={foodCreatorOpen} transparent animationType="slide">
         <View style={styles.mealBuilderOverlay}>
-          <KeyboardAvoidingView
-            behavior={Platform.OS === "ios" ? "padding" : undefined}
-            style={{ flex: 1 }}
-          >
-            <View style={styles.mealBuilderSheet}>
+          <View style={styles.mealBuilderSheet}>
               {/* Header */}
               <View style={styles.mealBuilderHeader}>
                 <TouchableOpacity
@@ -1602,8 +1587,7 @@ export default function SearchFoodScreen({
                 </View>
                 <View style={{ height: 100 }} />
               </ScrollView>
-            </View>
-          </KeyboardAvoidingView>
+          </View>
         </View>
       </Modal>
     </View>
@@ -1621,6 +1605,7 @@ interface EditFoodModalProps {
 
 function EditFoodModal({ food, onClose, onSave }: EditFoodModalProps) {
   const { showAlert } = useMacros();
+  const keyboardHeight = useKeyboardOffset();
   const [name, setName] = useState("");
   const [protein, setProtein] = useState("");
   const [carbs, setCarbs] = useState("");
@@ -1657,11 +1642,7 @@ function EditFoodModal({ food, onClose, onSave }: EditFoodModalProps) {
 
   return (
     <Modal visible={!!food} transparent animationType="slide">
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
-        style={styles.modalOverlay}
-      >
+      <View style={styles.modalOverlay}>
         <TouchableOpacity
           style={{ flex: 1 }}
           activeOpacity={1}
@@ -1670,7 +1651,7 @@ function EditFoodModal({ food, onClose, onSave }: EditFoodModalProps) {
         <View
           style={[
             styles.modalSheet,
-            { paddingBottom: Platform.OS === "ios" ? 32 : 24, maxHeight: '90%' },
+            { paddingBottom: 24, maxHeight: '90%', marginBottom: keyboardHeight },
           ]}
         >
           <View style={styles.modalHandle} />
@@ -1757,7 +1738,7 @@ function EditFoodModal({ food, onClose, onSave }: EditFoodModalProps) {
             </View>
           </ScrollView>
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }

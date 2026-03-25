@@ -26,9 +26,7 @@ import {
 } from "lucide-react-native";
 import React, { useEffect, useState } from "react";
 import {
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -42,6 +40,7 @@ import { RootStackParamList } from "../../App";
 import CalorieRing from "../components/CalorieRing";
 import MacroChip from "../components/MacroChip";
 import { EatenFood, MealKey, useMacros } from "../context/MacrosContext";
+import { useKeyboardOffset } from "../hooks/useKeyboardOffset";
 import { theme } from "../styles/theme";
 
 const AVAILABLE_ICONS = {
@@ -93,6 +92,7 @@ export default function HomeScreen() {
   } = useMacros();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
+  const keyboardHeight = useKeyboardOffset();
 
   const [editState, setEditState] = useState<EditState | null>(null);
   const [mealEditKey, setMealEditKey] = useState<MealKey | null>(null);
@@ -703,11 +703,7 @@ export default function HomeScreen() {
 
       {/* Edit Food Modal */}
       <Modal visible={!!editState} transparent animationType="slide">
-        <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
-          keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
-          style={styles.modalOverlay}
-        >
+        <View style={styles.modalOverlay}>
           <TouchableOpacity
             style={{ flex: 1 }}
             activeOpacity={1}
@@ -716,7 +712,7 @@ export default function HomeScreen() {
           <View
             style={[
               styles.modalSheet,
-              { paddingBottom: insets.bottom + 16, maxHeight: "90%" },
+              { paddingBottom: insets.bottom + 16, maxHeight: "90%", marginBottom: keyboardHeight },
             ]}
           >
             <View style={styles.modalHandle} />
@@ -799,16 +795,12 @@ export default function HomeScreen() {
               </View>
             </ScrollView>
           </View>
-        </KeyboardAvoidingView>
+        </View>
       </Modal>
 
       {/* Edit Meal Info Modal */}
       <Modal visible={!!mealEditKey} transparent animationType="slide">
-        <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
-          keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
-          style={styles.modalOverlay}
-        >
+        <View style={styles.modalOverlay}>
           <TouchableOpacity
             style={{ flex: 1 }}
             activeOpacity={1}
@@ -817,7 +809,7 @@ export default function HomeScreen() {
           <View
             style={[
               styles.modalSheet,
-              { paddingBottom: insets.bottom + 16, maxHeight: "90%" },
+              { paddingBottom: insets.bottom + 16, maxHeight: "90%", marginBottom: keyboardHeight },
             ]}
           >
             <View style={styles.modalHandle} />
@@ -933,16 +925,12 @@ export default function HomeScreen() {
               </View>
             </ScrollView>
           </View>
-        </KeyboardAvoidingView>
+        </View>
       </Modal>
 
       {/* Exercise Edit Modal */}
       <Modal visible={exerciseEditVisible} transparent animationType="slide">
-        <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
-          keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
-          style={styles.modalOverlay}
-        >
+        <View style={styles.modalOverlay}>
           <TouchableOpacity
             style={{ flex: 1 }}
             activeOpacity={1}
@@ -951,7 +939,7 @@ export default function HomeScreen() {
           <View
             style={[
               styles.modalSheet,
-              { paddingBottom: insets.bottom + 16, maxHeight: "90%" },
+              { paddingBottom: insets.bottom + 16, maxHeight: "90%", marginBottom: keyboardHeight },
             ]}
           >
             <View style={styles.modalHandle} />
@@ -1031,7 +1019,7 @@ export default function HomeScreen() {
               </View>
             </ScrollView>
           </View>
-        </KeyboardAvoidingView>
+        </View>
       </Modal>
     </View>
   );
