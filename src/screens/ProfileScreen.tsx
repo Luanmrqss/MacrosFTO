@@ -22,7 +22,8 @@ import Svg, {
 
 import { RootStackParamList } from "../../App";
 import { useMacros } from "../context/MacrosContext";
-import { theme } from "../styles/theme";
+import { useTheme } from "../context/ThemeContext";
+import { theme as legacyTheme } from "../styles/theme";
 
 const { width } = Dimensions.get("window");
 
@@ -34,10 +35,12 @@ interface ProfileData {
 }
 
 export default function ProfileScreen() {
+  const { theme, themeName, setTheme } = useTheme();
   const insets = useSafeAreaInsets();
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { targets, meals } = useMacros();
+  const styles = getStyles(theme);
   const [profile, setProfile] = useState<ProfileData>({
     name: "Usuário",
     weightKg: "--",
@@ -348,6 +351,8 @@ export default function ProfileScreen() {
             <LegendItem color={theme.colors.fat} label="Gorduras" />
           </View>
         </View>
+
+
       </ScrollView>
     </View>
   );
@@ -364,6 +369,8 @@ function StatCard({
   unit: string;
   icon: React.ReactNode;
 }) {
+  const { theme } = useTheme();
+  const styles = getStyles(theme);
   return (
     <View style={styles.statCard}>
       <Text style={styles.statLabel}>{label}</Text>
@@ -374,6 +381,8 @@ function StatCard({
 }
 
 function LegendItem({ color, label }: { color: string; label: string }) {
+  const { theme } = useTheme();
+  const styles = getStyles(theme);
   return (
     <View style={styles.legendItem}>
       <View style={[styles.legendDot, { backgroundColor: color }]} />
@@ -382,7 +391,8 @@ function LegendItem({ color, label }: { color: string; label: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+function getStyles(theme: any) {
+  return StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.colors.background,
@@ -596,8 +606,8 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   legendLabel: {
-    fontSize: 12,
-    color: theme.colors.textSecondary,
     fontWeight: "500",
   },
+
 });
+}

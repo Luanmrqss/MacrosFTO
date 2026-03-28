@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { theme } from '../styles/theme';
+import { useTheme } from '../context/ThemeContext';
 
 interface ProgressBarProps {
   label: string;
@@ -11,10 +11,13 @@ interface ProgressBarProps {
 }
 
 export default function ProgressBar({ label, current, target, color, unit = 'g' }: ProgressBarProps) {
+  const { theme } = useTheme();
   const rawPercentage = (current / target) * 100 || 0;
   const percentage = Math.min(rawPercentage, 100);
   const isNearLimit = rawPercentage >= 95;
   const displayColor = isNearLimit ? theme.colors.error : color;
+
+  const styles = getStyles(theme);
 
   return (
     <View style={styles.container}>
@@ -31,7 +34,7 @@ export default function ProgressBar({ label, current, target, color, unit = 'g' 
   );
 }
 
-const styles = StyleSheet.create({
+const getStyles = (theme: any) => StyleSheet.create({
   container: {
     marginVertical: 6,
   },

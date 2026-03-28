@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { theme } from '../styles/theme';
+import { useTheme } from '../context/ThemeContext';
 
 interface MacroChipProps {
   label: string;
@@ -11,10 +11,13 @@ interface MacroChipProps {
 }
 
 export default function MacroChip({ label, current, target, color, unit = 'g' }: MacroChipProps) {
+  const { theme } = useTheme();
   const rawPercentage = (current / target) * 100 || 0;
   const percentage = Math.min(rawPercentage, 100);
   const isNearLimit = rawPercentage >= 95;
   const displayColor = isNearLimit ? theme.colors.error : color;
+
+  const styles = getStyles(theme);
 
   return (
     <View style={styles.container}>
@@ -31,7 +34,8 @@ export default function MacroChip({ label, current, target, color, unit = 'g' }:
   );
 }
 
-const styles = StyleSheet.create({
+function getStyles(theme: any) {
+  return StyleSheet.create({
   container: {
     flex: 1,
     paddingHorizontal: 2,
@@ -49,12 +53,13 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   values: {
-    fontSize: 12,
-    fontWeight: '800',
+    fontSize: 13,
+    fontWeight: '900',
+    color: theme.colors.text,
   },
   target: {
-    fontSize: 10,
-    fontWeight: '400',
+    fontSize: 11,
+    fontWeight: '500',
     color: theme.colors.textMuted,
   },
   track: {
@@ -68,3 +73,4 @@ const styles = StyleSheet.create({
     borderRadius: 2,
   },
 });
+}

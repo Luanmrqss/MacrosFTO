@@ -21,7 +21,8 @@ import {
 import { useNavigation, NavigationProp } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMacros } from '../context/MacrosContext';
-import { theme } from '../styles/theme';
+import { useTheme } from "../context/ThemeContext";
+import { theme as legacyTheme } from "../styles/theme";
 import { RootStackParamList } from '../../App';
 
 interface MacroFieldProps {
@@ -34,6 +35,8 @@ interface MacroFieldProps {
 }
 
 function MacroField({ label, placeholder, value, onChangeText, accent, Icon }: MacroFieldProps) {
+  const { theme } = useTheme();
+  const { fieldStyles } = getStyles(theme);
   const [focused, setFocused] = useState(false);
   return (
     <View style={fieldStyles.wrapper}>
@@ -60,54 +63,13 @@ function MacroField({ label, placeholder, value, onChangeText, accent, Icon }: M
   );
 }
 
-const fieldStyles = StyleSheet.create({
-  wrapper: {
-    flex: 1,
-    flexDirection: 'row',
-    gap: 8,
-    alignItems: 'flex-start',
-  },
-  iconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 20,
-  },
-  label: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1,
-    marginBottom: 6,
-    textTransform: 'uppercase',
-  },
-  inputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.borderRadius.m,
-    borderWidth: 1.5,
-    borderColor: theme.colors.borderLight,
-    paddingHorizontal: theme.spacing.m,
-  },
-  input: {
-    flex: 1,
-    color: theme.colors.text,
-    fontSize: theme.fontSize.m,
-    paddingVertical: 12,
-  },
-  unit: {
-    color: theme.colors.textMuted,
-    fontSize: theme.fontSize.s,
-    fontWeight: '600',
-  },
-});
 
 export default function AddCustomFoodScreen() {
+  const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const { addCustomFood, showAlert } = useMacros();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
+  const { styles } = getStyles(theme);
 
   const [name, setName]       = useState('');
   const [protein, setProtein] = useState('');
@@ -261,179 +223,213 @@ export default function AddCustomFoodScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
-  scroll: { flex: 1 },
-  scrollContent: {
-    padding: theme.spacing.m,
-    paddingTop: theme.spacing.s,
-  },
+function getStyles(theme: any) {
+  const fieldStyles = StyleSheet.create({
+    wrapper: {
+      flex: 1,
+      flexDirection: 'row',
+      gap: 8,
+      alignItems: 'flex-start',
+    },
+    iconBox: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: 20,
+    },
+    label: {
+      fontSize: 10,
+      fontWeight: '700',
+      letterSpacing: 1,
+      marginBottom: 6,
+      textTransform: 'uppercase',
+    },
+    inputRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: theme.colors.surface,
+      borderRadius: theme.borderRadius.m,
+      borderWidth: 1.5,
+      borderColor: theme.colors.borderLight,
+      paddingHorizontal: theme.spacing.m,
+    },
+    input: {
+      flex: 1,
+      color: theme.colors.text,
+      fontSize: theme.fontSize.m,
+      paddingVertical: 12,
+    },
+    unit: {
+      color: theme.colors.textMuted,
+      fontSize: theme.fontSize.s,
+      fontWeight: '600',
+    },
+  });
 
-  // Info banner
-  infoBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: theme.colors.secondary + '15',
-    borderRadius: theme.borderRadius.m,
-    padding: theme.spacing.m,
-    marginBottom: theme.spacing.l,
-    borderWidth: 1,
-    borderColor: theme.colors.secondary + '30',
-  },
-  infoBannerText: {
-    fontSize: theme.fontSize.s,
-    color: theme.colors.secondary,
-    fontWeight: '500',
-  },
+  const styles = StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: theme.colors.background,
+    },
+    scroll: { flex: 1 },
+    scrollContent: {
+      padding: theme.spacing.m,
+      paddingTop: theme.spacing.s,
+    },
+    infoBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      backgroundColor: theme.colors.secondary + '15',
+      borderRadius: theme.borderRadius.m,
+      padding: theme.spacing.m,
+      marginBottom: theme.spacing.l,
+      borderWidth: 1,
+      borderColor: theme.colors.secondary + '30',
+    },
+    infoBannerText: {
+      fontSize: theme.fontSize.s,
+      color: theme.colors.secondary,
+      fontWeight: '500',
+    },
+    sectionLabel: {
+      fontSize: 10,
+      fontWeight: '700',
+      color: theme.colors.textMuted,
+      letterSpacing: 1.5,
+      marginBottom: theme.spacing.s,
+    },
+    nameInputRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: theme.colors.surface,
+      borderRadius: theme.borderRadius.m,
+      borderWidth: 1.5,
+      borderColor: theme.colors.borderLight,
+      paddingHorizontal: theme.spacing.m,
+      marginBottom: theme.spacing.l,
+      height: 52,
+      gap: 10,
+    },
+    nameInput: {
+      flex: 1,
+      color: theme.colors.text,
+      fontSize: theme.fontSize.m,
+      fontWeight: '500',
+    },
+    macroGrid: {
+      flexDirection: 'row',
+      marginBottom: theme.spacing.m,
+    },
+    calorieCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: theme.colors.surface,
+      borderRadius: theme.borderRadius.l,
+      padding: theme.spacing.m,
+      borderWidth: 1,
+      borderColor: theme.colors.calories + '44',
+      marginTop: 4,
+      marginBottom: theme.spacing.m,
+    },
+    calorieCardLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+    },
+    calorieIconBg: {
+      width: 42,
+      height: 42,
+      borderRadius: 12,
+      backgroundColor: theme.colors.calories + '22',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    calorieLabel: {
+      fontSize: theme.fontSize.m,
+      fontWeight: '700',
+      color: theme.colors.text,
+    },
+    calorieHint: {
+      fontSize: theme.fontSize.xs,
+      color: theme.colors.textMuted,
+      marginTop: 2,
+    },
+    calorieValue: {
+      fontSize: 32,
+      fontWeight: '900',
+      color: theme.colors.calories,
+      letterSpacing: -1,
+    },
+    breakdownCard: {
+      backgroundColor: theme.colors.surface,
+      borderRadius: theme.borderRadius.l,
+      padding: theme.spacing.m,
+      borderWidth: 1,
+      borderColor: theme.colors.borderLight,
+    },
+    breakdownTitle: {
+      fontSize: theme.fontSize.xs,
+      fontWeight: '700',
+      color: theme.colors.textMuted,
+      letterSpacing: 1,
+      marginBottom: theme.spacing.m,
+      textTransform: 'uppercase',
+    },
+    breakdownRow: {
+      flexDirection: 'row',
+      gap: 8,
+    },
+    breakdownPct: {
+      fontSize: theme.fontSize.l,
+      fontWeight: '800',
+    },
+    breakdownLabel: {
+      fontSize: theme.fontSize.xs,
+      color: theme.colors.textSecondary,
+      marginTop: 2,
+      marginBottom: 8,
+    },
+    breakdownBarBg: {
+      width: '100%',
+      height: 4,
+      backgroundColor: theme.colors.borderLight,
+      borderRadius: 2,
+      overflow: 'hidden',
+    },
+    breakdownBar: {
+      height: '100%',
+      borderRadius: 2,
+    },
+    bottomAction: {
+      padding: theme.spacing.m,
+      backgroundColor: theme.colors.background,
+      borderTopWidth: 1,
+      borderTopColor: theme.colors.borderLight,
+    },
+    saveBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: theme.colors.primary,
+      padding: theme.spacing.m,
+      borderRadius: theme.borderRadius.l,
+      gap: 8,
+      shadowColor: theme.colors.primary,
+      shadowOpacity: 0.5,
+      shadowRadius: 12,
+      shadowOffset: { width: 0, height: 4 },
+      elevation: 8,
+    },
+    saveBtnText: {
+      color: '#fff',
+      fontSize: theme.fontSize.l,
+      fontWeight: '800',
+    },
+  });
 
-  // Section label
-  sectionLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: theme.colors.textMuted,
-    letterSpacing: 1.5,
-    marginBottom: theme.spacing.s,
-  },
-
-  // Name field
-  nameInputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.borderRadius.m,
-    borderWidth: 1.5,
-    borderColor: theme.colors.borderLight,
-    paddingHorizontal: theme.spacing.m,
-    marginBottom: theme.spacing.l,
-    height: 52,
-    gap: 10,
-  },
-  nameInput: {
-    flex: 1,
-    color: theme.colors.text,
-    fontSize: theme.fontSize.m,
-    fontWeight: '500',
-  },
-
-  // Macros grid
-  macroGrid: {
-    flexDirection: 'row',
-    marginBottom: theme.spacing.m,
-  },
-
-  // Calorie card
-  calorieCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.borderRadius.l,
-    padding: theme.spacing.m,
-    borderWidth: 1,
-    borderColor: theme.colors.calories + '44',
-    marginTop: 4,
-    marginBottom: theme.spacing.m,
-  },
-  calorieCardLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  calorieIconBg: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    backgroundColor: theme.colors.calories + '22',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  calorieLabel: {
-    fontSize: theme.fontSize.m,
-    fontWeight: '700',
-    color: theme.colors.text,
-  },
-  calorieHint: {
-    fontSize: theme.fontSize.xs,
-    color: theme.colors.textMuted,
-    marginTop: 2,
-  },
-  calorieValue: {
-    fontSize: 32,
-    fontWeight: '900',
-    color: theme.colors.calories,
-    letterSpacing: -1,
-  },
-
-  // Breakdown card
-  breakdownCard: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.borderRadius.l,
-    padding: theme.spacing.m,
-    borderWidth: 1,
-    borderColor: theme.colors.borderLight,
-  },
-  breakdownTitle: {
-    fontSize: theme.fontSize.xs,
-    fontWeight: '700',
-    color: theme.colors.textMuted,
-    letterSpacing: 1,
-    marginBottom: theme.spacing.m,
-    textTransform: 'uppercase',
-  },
-  breakdownRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  breakdownPct: {
-    fontSize: theme.fontSize.l,
-    fontWeight: '800',
-  },
-  breakdownLabel: {
-    fontSize: theme.fontSize.xs,
-    color: theme.colors.textSecondary,
-    marginTop: 2,
-    marginBottom: 8,
-  },
-  breakdownBarBg: {
-    width: '100%',
-    height: 4,
-    backgroundColor: theme.colors.borderLight,
-    borderRadius: 2,
-    overflow: 'hidden',
-  },
-  breakdownBar: {
-    height: '100%',
-    borderRadius: 2,
-  },
-
-  // Bottom
-  bottomAction: {
-    padding: theme.spacing.m,
-    backgroundColor: theme.colors.background,
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.borderLight,
-  },
-  saveBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: theme.colors.primary,
-    padding: theme.spacing.m,
-    borderRadius: theme.borderRadius.l,
-    gap: 8,
-    shadowColor: theme.colors.primary,
-    shadowOpacity: 0.5,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 8,
-  },
-  saveBtnText: {
-    color: '#fff',
-    fontSize: theme.fontSize.l,
-    fontWeight: '800',
-  },
-});
+  return { styles, fieldStyles };
+}

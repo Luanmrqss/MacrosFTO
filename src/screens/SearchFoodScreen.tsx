@@ -52,7 +52,8 @@ import {
 import { FOOD_CATEGORIES, staticFoodDatabase } from "../services/foodDatabase";
 import { searchOpenFoodFacts } from "../services/openFoodFacts";
 import { useKeyboardOffset } from "../hooks/useKeyboardOffset";
-import { theme } from "../styles/theme";
+import { useTheme } from "../context/ThemeContext";
+import { theme as legacyTheme } from "../styles/theme";
 import { getDominantColor } from "../utils/foodUtils";
 
 type SearchFoodScreenRouteProp = RouteProp<RootStackParamList, "Search">;
@@ -82,8 +83,9 @@ function MacroBadge({
   value: number;
   color: string;
 }) {
+  const { theme } = useTheme();
   return (
-    <View style={[badge.wrap, { backgroundColor: color + "22" }]}>
+    <View style={[badge.wrap, { backgroundColor: color + "22", borderColor: theme.colors.borderLight, borderWidth: 0.5 }]}>
       <Text style={[badge.text, { color }]}>
         {label} {value}g
       </Text>
@@ -113,8 +115,10 @@ export default function SearchFoodScreen({
 }: {
   route?: SearchFoodScreenRouteProp;
 }) {
+  const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const keyboardHeight = useKeyboardOffset();
+  const styles = getStyles(theme);
   const {
     customFoods,
     customMeals,
@@ -1604,6 +1608,8 @@ interface EditFoodModalProps {
 }
 
 function EditFoodModal({ food, onClose, onSave }: EditFoodModalProps) {
+  const { theme } = useTheme();
+  const styles = getStyles(theme);
   const { showAlert } = useMacros();
   const keyboardHeight = useKeyboardOffset();
   const [name, setName] = useState("");
@@ -1746,7 +1752,8 @@ function EditFoodModal({ food, onClose, onSave }: EditFoodModalProps) {
 // ─────────────────────────────────────────────
 // Styles
 // ─────────────────────────────────────────────
-const styles = StyleSheet.create({
+function getStyles(theme: any) {
+  return StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.colors.background,
@@ -2319,3 +2326,4 @@ const styles = StyleSheet.create({
     color: "#fff",
   },
 });
+}

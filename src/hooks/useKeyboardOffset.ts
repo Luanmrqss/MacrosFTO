@@ -1,28 +1,26 @@
 import { useEffect, useState } from "react";
-import { Keyboard, KeyboardEvent, Platform } from "react-native";
+import { Keyboard, Platform } from "react-native";
 
 /**
- * Returns the current keyboard height (0 when hidden).
- * Works correctly inside Modal on Android.
+ * Hook to get the keyboard height for offsetting modals on Android
  */
 export function useKeyboardOffset() {
   const [keyboardHeight, setKeyboardHeight] = useState(0);
 
   useEffect(() => {
-    if (Platform.OS === "android") return;
+    const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
 
-    const show = Keyboard.addListener(
-      "keyboardWillShow",
-      (e: KeyboardEvent) => setKeyboardHeight(e.endCoordinates.height),
-    );
-    const hide = Keyboard.addListener(
-      "keyboardWillHide",
-      () => setKeyboardHeight(0),
-    );
+    const showSub = Keyboard.addListener(showEvent, (e) => {
+      setKeyboardHeight(e.endCoordinates.height);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardHeight(0);
+    });
 
     return () => {
-      show.remove();
-      hide.remove();
+      showSub.remove();
+      hideSub.remove();
     };
   }, []);
 

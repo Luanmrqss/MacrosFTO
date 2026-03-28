@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import Svg, { Circle, G, Defs, LinearGradient, Stop } from 'react-native-svg';
-import { theme } from '../styles/theme';
+import { useTheme } from '../context/ThemeContext';
 
 interface CalorieRingProps {
   consumed: number;
@@ -10,6 +10,7 @@ interface CalorieRingProps {
 }
 
 export default function CalorieRing({ consumed, target, size = 180 }: CalorieRingProps) {
+  const { theme } = useTheme();
   const strokeWidth = 14;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
@@ -19,6 +20,8 @@ export default function CalorieRing({ consumed, target, size = 180 }: CalorieRin
   const remaining = safeTarget - consumed;
   const isExceeded = remaining < 0;
   const center = size / 2;
+
+  const styles = getStyles(theme);
 
   return (
     <View style={styles.wrapper}>
@@ -69,11 +72,12 @@ export default function CalorieRing({ consumed, target, size = 180 }: CalorieRin
   );
 }
 
-const styles = StyleSheet.create({
+function getStyles(theme: any) {
+  return StyleSheet.create({
   wrapper: {
-    alignItems: 'center',
     justifyContent: 'center',
-    position: 'relative',
+    alignItems: 'center',
+    padding: 10,
   },
   centerText: {
     position: 'absolute',
@@ -104,3 +108,4 @@ const styles = StyleSheet.create({
     color: theme.colors.textMuted,
   },
 });
+}

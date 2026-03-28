@@ -4,7 +4,9 @@ import {
   Copy,
   Download,
   RefreshCw,
-  Upload
+  Upload,
+  Palette,
+  Check
 } from "lucide-react-native";
 import React, { useEffect, useState } from "react";
 import {
@@ -21,7 +23,8 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useMacros } from "../context/MacrosContext";
-import { theme } from "../styles/theme";
+import { useTheme } from "../context/ThemeContext";
+import { theme as legacyTheme } from "../styles/theme";
 
 type Sex = "male" | "female";
 type ActivityLevel =
@@ -114,8 +117,10 @@ function calculateMifflinStJeor(profile: ProfileData): number | null {
 }
 
 export default function EditProfileScreen() {
+  const { theme, themeName, setTheme } = useTheme();
   const insets = useSafeAreaInsets();
   const { setTargets, exportData, importData, showAlert } = useMacros();
+  const { styles, sectionStyles, inputStyles, macroInputStyles } = getStyles(theme);
 
   const [profile, setProfile] = useState<ProfileData>(DEFAULT_PROFILE);
   const [proteinRatio, setProteinRatio] = useState("30");
@@ -587,6 +592,41 @@ export default function EditProfileScreen() {
           </View>
         </SectionCard>
 
+        <SectionCard title="🎨 Aparência">
+          <Text style={styles.macroHint}>
+            Escolha o tema que melhor combina com seu estilo.
+          </Text>
+          <View style={styles.themeRow}>
+            <TouchableOpacity 
+              style={[
+                styles.themeChip,
+                themeName === 'blackBlue' && styles.themeChipActive
+              ]}
+              onPress={() => setTheme('blackBlue')}
+            >
+              <View style={[styles.themePreview, { backgroundColor: '#000000' }]}>
+                 <View style={[styles.themePreviewInner, { backgroundColor: '#3B82F6' }]} />
+              </View>
+              <Text style={[styles.themeChipText, themeName === 'blackBlue' && styles.themeChipTextActive]}>Black Blue</Text>
+              {themeName === 'blackBlue' && <Check size={14} color="#fff" />}
+            </TouchableOpacity>
+
+            <TouchableOpacity 
+              style={[
+                styles.themeChip,
+                themeName === 'darkLavender' && styles.themeChipActive
+              ]}
+              onPress={() => setTheme('darkLavender')}
+            >
+              <View style={[styles.themePreview, { backgroundColor: '#1A1625' }]}>
+                 <View style={[styles.themePreviewInner, { backgroundColor: '#A78BFA' }]} />
+              </View>
+              <Text style={[styles.themeChipText, themeName === 'darkLavender' && styles.themeChipTextActive]}>Lavender</Text>
+              {themeName === 'darkLavender' && <Check size={14} color="#fff" />}
+            </TouchableOpacity>
+          </View>
+        </SectionCard>
+
         <View style={styles.inlineAction}>
           <TouchableOpacity
             style={[styles.saveBtn, saved && styles.saveBtnSaved]}
@@ -687,6 +727,8 @@ function SectionCard({
   title: string;
   children: React.ReactNode;
 }) {
+  const { theme } = useTheme();
+  const { sectionStyles } = getStyles(theme);
   return (
     <View style={sectionStyles.card}>
       <Text style={sectionStyles.title}>{title}</Text>
@@ -695,22 +737,6 @@ function SectionCard({
   );
 }
 
-const sectionStyles = StyleSheet.create({
-  card: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.borderRadius.xl,
-    padding: theme.spacing.m,
-    marginBottom: theme.spacing.m,
-    borderWidth: 1,
-    borderColor: theme.colors.borderLight,
-  },
-  title: {
-    fontSize: theme.fontSize.m,
-    fontWeight: "700",
-    color: theme.colors.text,
-    marginBottom: theme.spacing.m,
-  },
-});
 
 interface InputFieldProps {
   label: string;
@@ -729,6 +755,8 @@ function InputField({
   numeric,
   unit,
 }: InputFieldProps) {
+  const { theme } = useTheme();
+  const { inputStyles } = getStyles(theme);
   const [focused, setFocused] = useState(false);
   return (
     <View style={inputStyles.container}>
@@ -750,37 +778,6 @@ function InputField({
   );
 }
 
-const inputStyles = StyleSheet.create({
-  container: { marginBottom: theme.spacing.m },
-  label: {
-    fontSize: 10,
-    fontWeight: "700",
-    color: theme.colors.textMuted,
-    letterSpacing: 1,
-    marginBottom: 5,
-  },
-  wrapper: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: theme.colors.surfaceSelected,
-    borderRadius: theme.borderRadius.m,
-    borderWidth: 1.5,
-    borderColor: theme.colors.borderLight,
-    paddingHorizontal: theme.spacing.m,
-  },
-  focused: { borderColor: theme.colors.primary },
-  input: {
-    flex: 1,
-    color: theme.colors.text,
-    fontSize: theme.fontSize.m,
-    paddingVertical: 12,
-  },
-  unit: {
-    color: theme.colors.textMuted,
-    fontSize: theme.fontSize.s,
-    fontWeight: "600",
-  },
-});
 
 interface MacroRatioInputProps {
   label: string;
@@ -795,310 +792,404 @@ function MacroRatioInput({
   value,
   onChangeText,
 }: MacroRatioInputProps) {
-  const [focused, setFocused] = useState(false);
+  const { theme } = useTheme();
+  const { macroInputStyles } = getStyles(theme);
   return (
     <View style={macroInputStyles.container}>
-      <Text style={[macroInputStyles.label, { color }]}>{label}</Text>
-      <View
-        style={[macroInputStyles.wrapper, focused && { borderColor: color }]}
-      >
+      <Text style={[macroInputStyles.label, { color }]}>
+        {label.toUpperCase()}
+      </Text>
+      <View style={macroInputStyles.wrapper}>
         <TextInput
           style={[macroInputStyles.input, { color }]}
-          keyboardType="numeric"
           value={value}
           onChangeText={onChangeText}
+          keyboardType="numeric"
           maxLength={3}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
         />
         <Text style={macroInputStyles.percent}>%</Text>
       </View>
     </View>
   );
 }
+function getStyles(theme: any) {
+  const styles = StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: theme.colors.background,
+    },
+    scroll: { flex: 1 },
+    scrollContent: {
+      paddingHorizontal: theme.spacing.m,
+    },
+    pageHeader: {
+      marginBottom: theme.spacing.xl,
+    },
+    pageTitle: {
+      fontSize: theme.fontSize.xxl,
+      fontWeight: "800",
+      color: theme.colors.text,
+      letterSpacing: -0.5,
+    },
+    pageSubtitle: {
+      fontSize: theme.fontSize.s,
+      color: theme.colors.textSecondary,
+      marginTop: 4,
+    },
+    fieldLabel: {
+      fontSize: 10,
+      fontWeight: "700",
+      color: theme.colors.textMuted,
+      letterSpacing: 1,
+      marginBottom: 10,
+    },
+    sexRow: { flexDirection: "row", gap: 12, marginBottom: theme.spacing.l },
+    sexBtn: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      paddingVertical: 14,
+      borderRadius: theme.borderRadius.l,
+      backgroundColor: theme.colors.surface,
+      borderWidth: 1.5,
+      borderColor: theme.colors.borderLight,
+      gap: 8,
+    },
+    sexBtnActive: {
+      backgroundColor: theme.colors.primary + "15",
+      borderColor: theme.colors.primary,
+    },
+    sexBtnIcon: { fontSize: 18, color: theme.colors.textMuted },
+    sexBtnLabel: {
+      fontSize: theme.fontSize.s,
+      fontWeight: "700",
+      color: theme.colors.textSecondary,
+    },
+    sexBtnLabelActive: { color: theme.colors.primary },
+    threeCol: { flexDirection: "row", marginBottom: theme.spacing.m },
+    activityRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      padding: 14,
+      borderRadius: theme.borderRadius.l,
+      backgroundColor: theme.colors.surfaceSelected,
+      marginBottom: 8,
+      borderWidth: 1.5,
+      borderColor: "transparent",
+    },
+    activityRowActive: {
+      borderColor: theme.colors.primary,
+      backgroundColor: theme.colors.primary + "10",
+    },
+    radioCircle: {
+      width: 18,
+      height: 18,
+      borderRadius: 9,
+      borderWidth: 2,
+      borderColor: theme.colors.borderLight,
+      marginRight: 12,
+    },
+    radioFilled: { borderColor: theme.colors.primary, backgroundColor: theme.colors.primary },
+    activityLabel: {
+      flex: 1,
+      fontSize: theme.fontSize.s,
+      fontWeight: "600",
+      color: theme.colors.textSecondary,
+    },
+    activityLabelActive: { color: theme.colors.text },
+    activityFactor: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: theme.colors.textMuted,
+    },
+    goalRow: { flexDirection: "row", gap: 12 },
+    goalBtn: {
+      flex: 1,
+      alignItems: "center",
+      padding: 16,
+      borderRadius: theme.borderRadius.l,
+      backgroundColor: theme.colors.surface,
+      borderWidth: 1.5,
+      borderColor: theme.colors.borderLight,
+    },
+    goalBtnActive: {
+      borderColor: theme.colors.primary,
+      backgroundColor: theme.colors.primary + "15",
+    },
+    goalEmoji: { fontSize: 24, marginBottom: 8 },
+    goalLabel: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: theme.colors.textSecondary,
+    },
+    goalLabelActive: { color: theme.colors.primary },
+    intensityContainer: { gap: 10 },
+    intensityBtn: {
+      padding: 14,
+      borderRadius: theme.borderRadius.l,
+      backgroundColor: theme.colors.surfaceSelected,
+      borderWidth: 1.5,
+      borderColor: "transparent",
+    },
+    intensityBtnActive: {
+      borderColor: theme.colors.primary,
+      backgroundColor: theme.colors.primary + "10",
+    },
+    intensityLabel: {
+      fontSize: theme.fontSize.s,
+      fontWeight: "700",
+      color: theme.colors.textSecondary,
+    },
+    intensityLabelActive: { color: theme.colors.text },
+    intensityDesc: {
+      fontSize: 11,
+      color: theme.colors.textMuted,
+      marginTop: 2,
+    },
+    resultCard: {
+      backgroundColor: theme.colors.primary,
+      borderRadius: 24,
+      padding: 24,
+      marginBottom: theme.spacing.xl,
+      alignItems: "center",
+      shadowColor: theme.colors.primary,
+      shadowOpacity: 0.4,
+      shadowRadius: 15,
+      elevation: 8,
+    },
+    resultTitle: {
+      fontSize: 12,
+      fontWeight: "800",
+      color: "rgba(255,255,255,0.8)",
+      letterSpacing: 1,
+      marginBottom: 8,
+    },
+    resultCalories: {
+      fontSize: 48,
+      fontWeight: "900",
+      color: "#fff",
+      letterSpacing: -1,
+    },
+    resultUnit: {
+      fontSize: theme.fontSize.s,
+      color: "rgba(255,255,255,0.8)",
+      marginTop: 2,
+      marginBottom: 12,
+    },
+    resultDetails: { flexDirection: "row", gap: 20 },
+    resultDetailText: { fontSize: theme.fontSize.xs, color: "#fff" },
+    macroHint: {
+      fontSize: theme.fontSize.xs,
+      color: theme.colors.textMuted,
+      marginBottom: theme.spacing.m,
+      textAlign: "center",
+    },
+    macroRatioRow: { flexDirection: "row", gap: 8, marginBottom: theme.spacing.m },
+    inlineAction: { paddingHorizontal: theme.spacing.m, marginBottom: theme.spacing.m },
+    saveBtn: {
+      backgroundColor: theme.colors.primary,
+      padding: theme.spacing.m,
+      borderRadius: theme.borderRadius.l,
+      alignItems: "center",
+      shadowColor: theme.colors.primary,
+      shadowOpacity: 0.5,
+      shadowRadius: 12,
+      elevation: 8,
+    },
+    saveBtnSaved: { backgroundColor: theme.colors.success },
+    saveBtnText: { color: "#fff", fontSize: theme.fontSize.l, fontWeight: "800" },
+    backupActions: { flexDirection: "row", gap: 12 },
+    backupBtn: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      paddingVertical: 12,
+      borderRadius: theme.borderRadius.m,
+      borderWidth: 1,
+      borderColor: theme.colors.primary + "44",
+      backgroundColor: theme.colors.surfaceSelected,
+    },
+    backupBtnText: {
+      fontSize: theme.fontSize.s,
+      fontWeight: "700",
+      color: theme.colors.primary,
+    },
 
-const macroInputStyles = StyleSheet.create({
-  container: { flex: 1, alignItems: "center" },
-  label: { fontSize: 10, fontWeight: "700", marginBottom: 6 },
-  wrapper: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: theme.colors.surfaceSelected,
-    borderRadius: theme.borderRadius.m,
-    borderWidth: 1.5,
-    borderColor: theme.colors.borderLight,
-    paddingVertical: 10,
-    paddingHorizontal: 8,
-    width: "100%",
-  },
-  input: { fontSize: 22, fontWeight: "800", textAlign: "center", minWidth: 40 },
-  percent: {
-    fontSize: 14,
-    color: theme.colors.textMuted,
-    fontWeight: "600",
-    marginLeft: 2,
-    alignSelf: "flex-end",
-    marginBottom: 2,
-  },
-});
+    // ── Theme Selector ──
+    themeRow: {
+      flexDirection: "row",
+      gap: 12,
+    },
+    themeChip: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: theme.colors.surfaceSelected,
+      padding: 10,
+      borderRadius: 14,
+      gap: 10,
+      borderWidth: 2,
+      borderColor: "transparent",
+    },
+    themeChipActive: {
+      borderColor: theme.colors.primary,
+      backgroundColor: theme.colors.primary + "10",
+    },
+    themePreview: {
+      width: 24,
+      height: 24,
+      borderRadius: 6,
+      padding: 3,
+    },
+    themePreviewInner: {
+      flex: 1,
+      borderRadius: 3,
+    },
+    themeChipText: {
+      flex: 1,
+      fontSize: 13,
+      fontWeight: "600",
+      color: theme.colors.textSecondary,
+    },
+    themeChipTextActive: {
+      color: theme.colors.text,
+    },
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.colors.background },
-  scroll: { flex: 1 },
-  scrollContent: { paddingHorizontal: theme.spacing.m },
-  pageHeader: { marginBottom: theme.spacing.l },
-  pageTitle: {
-    fontSize: theme.fontSize.xxl,
-    fontWeight: "800",
-    color: theme.colors.text,
-    letterSpacing: -0.5,
-  },
-  pageSubtitle: {
-    fontSize: theme.fontSize.s,
-    color: theme.colors.textMuted,
-    marginTop: 4,
-  },
-  fieldLabel: {
-    fontSize: 10,
-    fontWeight: "700",
-    color: theme.colors.textMuted,
-    letterSpacing: 1,
-    marginBottom: 8,
-  },
-  sexRow: { flexDirection: "row", gap: 10, marginBottom: theme.spacing.m },
-  sexBtn: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    paddingVertical: 12,
-    borderRadius: theme.borderRadius.m,
-    backgroundColor: theme.colors.surfaceSelected,
-    borderWidth: 1.5,
-    borderColor: theme.colors.borderLight,
-  },
-  sexBtnActive: {
-    borderColor: theme.colors.primary,
-    backgroundColor: theme.colors.primaryGlow,
-  },
-  sexBtnIcon: { fontSize: 18, color: theme.colors.textSecondary },
-  sexBtnLabel: {
-    fontSize: theme.fontSize.s,
-    fontWeight: "600",
-    color: theme.colors.textMuted,
-  },
-  sexBtnLabelActive: { color: theme.colors.primary },
-  threeCol: { flexDirection: "row" },
-  activityRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: theme.borderRadius.m,
-    marginBottom: 6,
-    backgroundColor: theme.colors.surfaceSelected,
-    gap: 10,
-  },
-  activityRowActive: { backgroundColor: theme.colors.primaryGlow },
-  radioCircle: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    borderWidth: 2,
-    borderColor: theme.colors.borderLight,
-  },
-  radioFilled: {
-    borderColor: theme.colors.primary,
-    backgroundColor: theme.colors.primary,
-  },
-  activityLabel: {
-    flex: 1,
-    fontSize: theme.fontSize.s,
-    color: theme.colors.textMuted,
-  },
-  activityLabelActive: { color: theme.colors.primary, fontWeight: "600" },
-  activityFactor: {
-    fontSize: 11,
-    color: theme.colors.textMuted,
-    fontWeight: "700",
-  },
-  goalRow: { flexDirection: "row", gap: 8 },
-  goalBtn: {
-    flex: 1,
-    alignItems: "center",
-    paddingVertical: 12,
-    borderRadius: theme.borderRadius.m,
-    backgroundColor: theme.colors.surfaceSelected,
-    borderWidth: 1.5,
-    borderColor: theme.colors.borderLight,
-    gap: 4,
-  },
-  goalBtnActive: {
-    borderColor: theme.colors.primary,
-    backgroundColor: theme.colors.primaryGlow,
-  },
-  goalEmoji: { fontSize: 22 },
-  goalLabel: {
-    fontSize: 10,
-    fontWeight: "600",
-    color: theme.colors.textMuted,
-    textAlign: "center",
-  },
-  goalLabelActive: { color: theme.colors.primary },
-  intensityContainer: { gap: 8 },
-  intensityBtn: {
-    padding: 12,
-    borderRadius: theme.borderRadius.m,
-    backgroundColor: theme.colors.surfaceSelected,
-    borderWidth: 1.5,
-    borderColor: theme.colors.borderLight,
-  },
-  intensityBtnActive: {
-    borderColor: theme.colors.primary,
-    backgroundColor: theme.colors.primaryGlow,
-  },
-  intensityLabel: {
-    fontSize: theme.fontSize.s,
-    fontWeight: "700",
-    color: theme.colors.textMuted,
-    marginBottom: 2,
-  },
-  intensityLabelActive: { color: theme.colors.primary },
-  intensityDesc: { fontSize: 11, color: theme.colors.textMuted },
-  resultCard: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.borderRadius.xl,
-    padding: theme.spacing.l,
-    marginBottom: theme.spacing.m,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: theme.colors.primary + "44",
-  },
-  resultTitle: {
-    fontSize: theme.fontSize.s,
-    fontWeight: "700",
-    color: theme.colors.textSecondary,
-    marginBottom: 8,
-  },
-  resultCalories: {
-    fontSize: 54,
-    fontWeight: "900",
-    color: theme.colors.text,
-    letterSpacing: -2,
-  },
-  resultUnit: {
-    fontSize: theme.fontSize.s,
-    color: theme.colors.textMuted,
-    marginTop: 2,
-    marginBottom: 12,
-  },
-  resultDetails: { flexDirection: "row", gap: 20 },
-  resultDetailText: {
-    fontSize: theme.fontSize.xs,
-    color: theme.colors.textSecondary,
-  },
-  macroHint: {
-    fontSize: theme.fontSize.xs,
-    color: theme.colors.textMuted,
-    marginBottom: theme.spacing.m,
-    textAlign: "center",
-  },
-  macroRatioRow: {
-    flexDirection: "row",
-    gap: 8,
-    marginBottom: theme.spacing.m,
-  },
-  inlineAction: {
-    paddingHorizontal: theme.spacing.m,
-    marginBottom: theme.spacing.m,
-  },
-  saveBtn: {
-    backgroundColor: theme.colors.primary,
-    padding: theme.spacing.m,
-    borderRadius: theme.borderRadius.l,
-    alignItems: "center",
-    shadowColor: theme.colors.primary,
-    shadowOpacity: 0.5,
-    shadowRadius: 12,
-    elevation: 8,
-  },
-  saveBtnSaved: { backgroundColor: theme.colors.success },
-  saveBtnText: { color: "#fff", fontSize: theme.fontSize.l, fontWeight: "800" },
-  backupActions: { flexDirection: "row", gap: 12 },
-  backupBtn: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    paddingVertical: 12,
-    borderRadius: theme.borderRadius.m,
-    borderWidth: 1,
-    borderColor: theme.colors.primary + "44",
-    backgroundColor: theme.colors.surfaceSelected,
-  },
-  backupBtnText: {
-    fontSize: theme.fontSize.s,
-    fontWeight: "700",
-    color: theme.colors.primary,
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.7)",
-    justifyContent: "center",
-    padding: theme.spacing.m,
-  },
-  modalSheet: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.borderRadius.xl,
-    padding: theme.spacing.l,
-    borderWidth: 1,
-    borderColor: theme.colors.borderLight,
-  },
-  modalTitle: {
-    fontSize: theme.fontSize.xl,
-    fontWeight: "800",
-    color: theme.colors.text,
-    marginBottom: 8,
-  },
-  modalSubtitle: {
-    fontSize: theme.fontSize.s,
-    color: theme.colors.textMuted,
-    marginBottom: 20,
-    lineHeight: 18,
-  },
-  backupInput: {
-    backgroundColor: theme.colors.background,
-    borderRadius: theme.borderRadius.m,
-    padding: theme.spacing.m,
-    color: theme.colors.textSecondary,
-    fontSize: 12,
-    fontFamily: Platform.OS === "ios" ? "Courier" : "monospace",
-    textAlignVertical: "top",
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: theme.colors.borderLight,
-  },
-  modalActions: { flexDirection: "row", gap: 12 },
-  cancelBtn: {
-    flex: 1,
-    paddingVertical: 14,
-    alignItems: "center",
-    borderRadius: theme.borderRadius.l,
-    backgroundColor: theme.colors.surfaceSelected,
-  },
-  cancelTxt: { color: theme.colors.textSecondary, fontWeight: "700" },
-  confirmBtn: {
-    flex: 1,
-    backgroundColor: theme.colors.primary,
-    paddingVertical: 14,
-    borderRadius: theme.borderRadius.l,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-  },
-  confirmTxt: { color: "#fff", fontWeight: "800" },
-});
+    modalOverlay: {
+      flex: 1,
+      backgroundColor: "rgba(0,0,0,0.7)",
+      justifyContent: "center",
+      padding: theme.spacing.m,
+    },
+    modalSheet: {
+      backgroundColor: theme.colors.surface,
+      borderRadius: theme.borderRadius.xl,
+      padding: theme.spacing.l,
+      borderWidth: 1,
+      borderColor: theme.colors.borderLight,
+    },
+    modalTitle: {
+      fontSize: theme.fontSize.xl,
+      fontWeight: "800",
+      color: theme.colors.text,
+      marginBottom: 8,
+    },
+    modalSubtitle: {
+      fontSize: theme.fontSize.s,
+      color: theme.colors.textMuted,
+      marginBottom: 20,
+      lineHeight: 18,
+    },
+    backupInput: {
+      backgroundColor: theme.colors.background,
+      borderRadius: theme.borderRadius.m,
+      padding: theme.spacing.m,
+      color: theme.colors.textSecondary,
+      fontSize: 12,
+      fontFamily: Platform.OS === "ios" ? "Courier" : "monospace",
+      textAlignVertical: "top",
+      marginBottom: 20,
+      borderWidth: 1,
+      borderColor: theme.colors.borderLight,
+    },
+    modalActions: { flexDirection: "row", gap: 12 },
+    cancelBtn: {
+      flex: 1,
+      paddingVertical: 14,
+      alignItems: "center",
+      borderRadius: theme.borderRadius.l,
+      backgroundColor: theme.colors.surfaceSelected,
+    },
+    cancelTxt: { color: theme.colors.textSecondary, fontWeight: "700" },
+    confirmBtn: {
+      flex: 1,
+      backgroundColor: theme.colors.primary,
+      paddingVertical: 14,
+      borderRadius: theme.borderRadius.l,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+    },
+    confirmTxt: { color: "#fff", fontWeight: "800" },
+  });
+
+  const sectionStyles = StyleSheet.create({
+    card: {
+      backgroundColor: theme.colors.surface,
+      borderRadius: theme.borderRadius.xl,
+      padding: theme.spacing.m,
+      marginBottom: theme.spacing.m,
+      borderWidth: 1,
+      borderColor: theme.colors.borderLight,
+    },
+    title: {
+      fontSize: theme.fontSize.m,
+      fontWeight: "700",
+      color: theme.colors.text,
+      marginBottom: theme.spacing.m,
+    },
+  });
+
+  const inputStyles = StyleSheet.create({
+    container: { marginBottom: theme.spacing.m },
+    label: {
+      fontSize: 10,
+      fontWeight: "700",
+      color: theme.colors.textMuted,
+      letterSpacing: 1,
+      marginBottom: 5,
+    },
+    wrapper: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: theme.colors.surfaceSelected,
+      borderRadius: theme.borderRadius.m,
+      borderWidth: 1.5,
+      borderColor: theme.colors.borderLight,
+      paddingHorizontal: theme.spacing.m,
+    },
+    focused: { borderColor: theme.colors.primary },
+    input: {
+      flex: 1,
+      color: theme.colors.text,
+      fontSize: theme.fontSize.m,
+      paddingVertical: 12,
+    },
+    unit: {
+      color: theme.colors.textMuted,
+      fontSize: theme.fontSize.s,
+      fontWeight: "600",
+    },
+  });
+
+  const macroInputStyles = StyleSheet.create({
+    container: { flex: 1, alignItems: "center" },
+    label: { fontSize: 10, fontWeight: "700", marginBottom: 6 },
+    wrapper: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: theme.colors.surfaceSelected,
+      borderRadius: theme.borderRadius.m,
+      borderWidth: 1.5,
+      borderColor: theme.colors.borderLight,
+      paddingVertical: 10,
+      paddingHorizontal: 8,
+      width: "100%",
+    },
+    input: { fontSize: 22, fontWeight: "800", textAlign: "center", minWidth: 40 },
+    percent: {
+      fontSize: 14,
+      color: theme.colors.textMuted,
+      fontWeight: "600",
+      marginLeft: 2,
+      alignSelf: "flex-end",
+    },
+  });
+
+  return { styles, sectionStyles, inputStyles, macroInputStyles };
+}

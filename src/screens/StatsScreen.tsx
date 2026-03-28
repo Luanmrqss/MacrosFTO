@@ -30,7 +30,8 @@ import Svg, {
   Text as SvgText,
 } from "react-native-svg";
 import { useMacros } from "../context/MacrosContext";
-import { theme } from "../styles/theme";
+import { useTheme } from "../context/ThemeContext";
+import { theme as legacyTheme } from "../styles/theme";
 
 const { width } = Dimensions.get("window");
 const CHART_H = 140;
@@ -78,6 +79,8 @@ function CaloriesBarChart({
   data: DayData[];
   target: number;
 }) {
+  const { theme } = useTheme();
+  const styles = getStyles(theme);
   const displayData = data.slice(-7);
   const maxVal = Math.max(...displayData.map((d) => d.calories), target, 1);
   const barW = (CHART_W - (displayData.length - 1) * 6) / displayData.length;
@@ -174,6 +177,8 @@ function WaterBarChart({
   data: DayData[];
   target: number;
 }) {
+  const { theme } = useTheme();
+  const styles = getStyles(theme);
   const displayData = data.slice(-7);
   const maxVal = Math.max(...displayData.map((d) => d.water), target, 1);
   const barW = (CHART_W - (displayData.length - 1) * 6) / displayData.length;
@@ -238,6 +243,8 @@ function WaterBarChart({
 // Weekly Balance Chart (line)
 // ─────────────────────────────────────────
 function WeeklyBalanceLine({ data, target }: { data: DayData[]; target: number }) {
+  const { theme } = useTheme();
+  const styles = getStyles(theme);
   const displayData = data.slice(-7);
   // daily balance = calories - target
   const balances = displayData.map((d) => d.calories - target);
@@ -352,8 +359,10 @@ function WeeklyBalanceLine({ data, target }: { data: DayData[]; target: number }
 // Main Screen
 // ─────────────────────────────────────────
 export default function StatsScreen() {
+  const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const { targets } = useMacros();
+  const styles = getStyles(theme);
 
   const [period, setPeriod] = useState<Period>("7D");
   const [loading, setLoading] = useState(true);
@@ -633,7 +642,8 @@ export default function StatsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function getStyles(theme: any) {
+  return StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: theme.colors.background,
@@ -854,3 +864,4 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
 });
+}

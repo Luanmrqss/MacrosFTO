@@ -39,9 +39,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RootStackParamList } from "../../App";
 import CalorieRing from "../components/CalorieRing";
 import MacroChip from "../components/MacroChip";
-import { EatenFood, MealKey, useMacros } from "../context/MacrosContext";
+import { useMacros, EatenFood, MealKey } from "../context/MacrosContext";
 import { useKeyboardOffset } from "../hooks/useKeyboardOffset";
-import { theme } from "../styles/theme";
+import { useTheme } from "../context/ThemeContext";
+import { theme as legacyTheme } from "../styles/theme";
 
 const AVAILABLE_ICONS = {
   Sunset,
@@ -90,9 +91,11 @@ export default function HomeScreen() {
     currentDate,
     setCurrentDate,
   } = useMacros();
+  const { theme } = useTheme();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
   const keyboardHeight = useKeyboardOffset();
+  const styles = getStyles(theme);
 
   const [editState, setEditState] = useState<EditState | null>(null);
   const [mealEditKey, setMealEditKey] = useState<MealKey | null>(null);
@@ -1025,11 +1028,12 @@ export default function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
+function getStyles(theme: any) {
+  return StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: theme.colors.background,
+    },
   scroll: { flex: 1 },
   scrollContent: {
     paddingHorizontal: theme.spacing.m,
@@ -1581,3 +1585,4 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.error + "20",
   },
 });
+}

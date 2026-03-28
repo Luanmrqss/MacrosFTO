@@ -11,6 +11,7 @@
     },
     "android": {
       "package": "com.luanm.macrosapp",
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundColor": "#1A1A1A"
