@@ -151,7 +151,7 @@ export default function ProfileScreen() {
         style={styles.scroll}
         contentContainerStyle={{
           paddingTop: insets.top + 16,
-          paddingBottom: 40,
+          paddingBottom: insets.bottom + 100,
           paddingHorizontal: theme.spacing.m,
         }}
         showsVerticalScrollIndicator={false}
@@ -607,6 +607,8 @@ function getStyles(theme: any) {
   },
   legendLabel: {
     fontWeight: "500",
+    color: theme.colors.textSecondary,
+    fontSize: 12,
   },
 
 });

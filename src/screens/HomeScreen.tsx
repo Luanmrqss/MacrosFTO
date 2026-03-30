@@ -701,7 +701,7 @@ export default function HomeScreen() {
           )}
         </TouchableOpacity>
 
-        <View style={{ height: insets.bottom + 20 }} />
+        <View style={{ height: insets.bottom + 100 }} />
       </ScrollView>
 
       {/* Edit Food Modal */}

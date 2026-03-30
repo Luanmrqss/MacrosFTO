@@ -5,12 +5,14 @@ import {
   Theme as NavTheme,
 } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { BlurView } from "expo-blur";
 import { StatusBar } from "expo-status-bar";
 import { BarChart3, Home, Library, User } from "lucide-react-native";
 import React from "react";
+import { StyleSheet, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import { MacrosProvider, Food } from "./src/context/MacrosContext";
+import { Food, MacrosProvider } from "./src/context/MacrosContext";
 import { ThemeProvider, useTheme } from "./src/context/ThemeContext";
 import AddCustomFoodScreen from "./src/screens/AddCustomFoodScreen";
 import EditProfileScreen from "./src/screens/EditProfileScreen";
@@ -41,19 +43,58 @@ function MainTabs() {
     <Tab.Navigator
       screenOptions={{
         headerShown: false,
+        tabBarBackground: () => (
+          <View
+            style={{
+              flex: 1,
+              borderRadius: 40,
+              overflow: "hidden",
+              borderWidth: 1,
+              borderColor:
+                theme.colors.borderLight || "rgba(255, 255, 255, 0.15)",
+            }}
+          >
+            <BlurView
+              tint="dark"
+              intensity={70}
+              style={StyleSheet.absoluteFill}
+            />
+            {/* Overlay a tint block so the theme plays along and makes it darker/less transparent */}
+            <View
+              style={[
+                StyleSheet.absoluteFill,
+                { backgroundColor: theme.colors.surface, opacity: 0.95 },
+              ]}
+            />
+          </View>
+        ),
         tabBarStyle: {
-          backgroundColor: theme.colors.tabBar || theme.colors.surface,
-          borderTopWidth: 1,
-          borderTopColor: theme.colors.borderLight,
-          height: 80,
-          paddingBottom: 22,
-          paddingTop: 8,
+          position: "absolute",
+          bottom: 25,
+          left: 20,
+          right: 20,
+          elevation: 0, // Zera no Android para matar a sombra de iluminação superior
+          backgroundColor: "transparent",
+          borderRadius: 40,
+          height: 65,
+          borderTopWidth: 0,
+          paddingBottom: 10,
+          paddingTop: 10,
+          shadowColor: "#000",
+          shadowOffset: { width: 0, height: 0 },
+          shadowOpacity: 0.25,
+          shadowRadius: 15,
         },
         tabBarActiveTintColor: theme.colors.primary,
         tabBarInactiveTintColor: theme.colors.textMuted,
         tabBarLabelStyle: {
           fontSize: 10,
           fontWeight: "600",
+          paddingBottom: 5,
+        },
+        tabBarItemStyle: {
+          justifyContent: "center",
+          alignItems: "center",
         },
       }}
     >
@@ -86,7 +127,7 @@ function MainTabs() {
             <Library size={size} color={color} strokeWidth={2} />
           ),
         }}
-        initialParams={{ mealKey: 'breakfast', mealName: 'Refeição' }}
+        initialParams={{ mealKey: "breakfast", mealName: "Refeição" }}
       />
       <Tab.Screen
         name="ProfileTab"
@@ -179,5 +220,3 @@ export default function App() {
     </SafeAreaProvider>
   );
 }
-
-

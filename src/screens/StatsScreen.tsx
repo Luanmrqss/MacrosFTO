@@ -452,7 +452,7 @@ export default function StatsScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: insets.bottom + 24 },
+          { paddingBottom: insets.bottom + 100 },
         ]}
       >
         {/* ── Header ── */}

@@ -134,6 +134,7 @@ export default function SearchFoodScreen({
     addCustomMealToDaily,
   } = useMacros();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
+  const isTab = (route as any)?.name === "Library";
   const initialMealKey = (route?.params?.mealKey || "breakfast") as MealKey;
   const [currentMealKey, setCurrentMealKey] = useState<MealKey>(initialMealKey);
 
@@ -768,7 +769,7 @@ export default function SearchFoodScreen({
             keyExtractor={(item, i) => `${item.id}-${i}`}
             renderItem={renderFoodItem}
             style={{ flex: 1 }}
-            contentContainerStyle={styles.listContent}
+            contentContainerStyle={[styles.listContent, isTab && { paddingBottom: 150 }]}
             showsVerticalScrollIndicator={false}
             ListHeaderComponent={() => (
               <>
@@ -795,7 +796,7 @@ export default function SearchFoodScreen({
           />
 
           <View
-            style={[styles.bottomArea, { paddingBottom: insets.bottom + -8 }]}
+            style={[styles.bottomArea, { paddingBottom: insets.bottom + (isTab ? 90 : -8) }]}
           >
             <TouchableOpacity style={styles.createBtn} onPress={openCreateFood}>
               <Plus size={18} color="#fff" strokeWidth={2.5} />
@@ -814,7 +815,7 @@ export default function SearchFoodScreen({
             keyExtractor={(item) => item.id}
             renderItem={renderMealItem}
             style={{ flex: 1 }}
-            contentContainerStyle={styles.listContent}
+            contentContainerStyle={[styles.listContent, isTab && { paddingBottom: 150 }]}
             showsVerticalScrollIndicator={false}
             ListEmptyComponent={
               <View style={styles.emptyState}>
@@ -832,7 +833,7 @@ export default function SearchFoodScreen({
           />
 
           <View
-            style={[styles.bottomArea, { paddingBottom: insets.bottom + -8 }]}
+            style={[styles.bottomArea, { paddingBottom: insets.bottom + (isTab ? 90 : -8) }]}
           >
             <TouchableOpacity style={styles.createBtn} onPress={openCreateMeal}>
               <Plus size={18} color="#fff" strokeWidth={2.5} />
