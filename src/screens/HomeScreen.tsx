@@ -1,39 +1,40 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { NavigationProp, useNavigation } from "@react-navigation/native";
 import {
-  Apple,
-  Beef,
-  Check,
-  ChevronRight,
-  Coffee,
-  Cookie,
-  Droplet,
-  Drumstick,
-  Fish,
-  Flame,
-  GlassWater,
-  Grape,
-  Leaf,
-  Minus,
-  Moon,
-  Pencil,
-  Pizza,
-  Plus,
-  Sandwich,
-  Sunset,
-  Trash2,
-  UtensilsCrossed,
+    Apple,
+    Beef,
+    Check,
+    ChevronRight,
+    Coffee,
+    Cookie,
+    Droplet,
+    Drumstick,
+    Fish,
+    Flame,
+    GlassWater,
+    Grape,
+    Leaf,
+    Minus,
+    Moon,
+    Pencil,
+    Pizza,
+    Plus,
+    Sandwich,
+    Sunset,
+    Trash2,
+    UtensilsCrossed,
 } from "lucide-react-native";
 import React, { useEffect, useState } from "react";
 import {
-  Modal,
-  ScrollView,
-  StatusBar,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
+    Animated,
+    Modal,
+    ScrollView,
+    StatusBar,
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RootStackParamList } from "../../App";
@@ -41,6 +42,7 @@ import CalorieRing from "../components/CalorieRing";
 import MacroChip from "../components/MacroChip";
 import { EatenFood, MealKey, useMacros } from "../context/MacrosContext";
 import { useTheme } from "../context/ThemeContext";
+import { useAnimatedKeyboard } from "../hooks/useAnimatedKeyboard";
 import { getLocalDateString } from "../utils/dateUtils";
 
 const AVAILABLE_ICONS = {
@@ -93,6 +95,7 @@ export default function HomeScreen() {
   const { theme } = useTheme();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
+  const keyboardPadding = useAnimatedKeyboard();
   const styles = getStyles(theme);
 
   const [editState, setEditState] = useState<EditState | null>(null);
@@ -710,10 +713,10 @@ export default function HomeScreen() {
             activeOpacity={1}
             onPress={() => setEditState(null)}
           />
-          <View
+          <Animated.View
             style={[
               styles.modalSheet,
-              { paddingBottom: insets.bottom + 16, maxHeight: "90%" },
+              { paddingBottom: insets.bottom + 16, maxHeight: "90%", marginBottom: keyboardPadding },
             ]}
           >
             <View style={styles.modalHandle} />
@@ -795,7 +798,7 @@ export default function HomeScreen() {
                 </TouchableOpacity>
               </View>
             </ScrollView>
-          </View>
+          </Animated.View>
         </View>
       </Modal>
 
@@ -807,10 +810,10 @@ export default function HomeScreen() {
             activeOpacity={1}
             onPress={() => setMealEditKey(null)}
           />
-          <View
+          <Animated.View
             style={[
               styles.modalSheet,
-              { paddingBottom: insets.bottom + 16, maxHeight: "90%" },
+              { paddingBottom: insets.bottom + 16, maxHeight: "90%", marginBottom: keyboardPadding },
             ]}
           >
             <View style={styles.modalHandle} />
@@ -925,7 +928,7 @@ export default function HomeScreen() {
                 </View>
               </View>
             </ScrollView>
-          </View>
+          </Animated.View>
         </View>
       </Modal>
 
@@ -937,10 +940,10 @@ export default function HomeScreen() {
             activeOpacity={1}
             onPress={() => setExerciseEditVisible(false)}
           />
-          <View
+          <Animated.View
             style={[
               styles.modalSheet,
-              { paddingBottom: insets.bottom + 16, maxHeight: "90%" },
+              { paddingBottom: insets.bottom + 16, maxHeight: "90%", marginBottom: keyboardPadding },
             ]}
           >
             <View style={styles.modalHandle} />
@@ -1019,7 +1022,7 @@ export default function HomeScreen() {
                 </TouchableOpacity>
               </View>
             </ScrollView>
-          </View>
+          </Animated.View>
         </View>
       </Modal>
     </View>

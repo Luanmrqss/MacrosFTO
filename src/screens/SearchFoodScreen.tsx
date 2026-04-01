@@ -30,6 +30,7 @@ import {
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Animated,
   FlatList,
   Modal,
   ScrollView,
@@ -50,6 +51,7 @@ import {
   useMacros,
 } from "../context/MacrosContext";
 import { useTheme } from "../context/ThemeContext";
+import { useAnimatedKeyboard } from "../hooks/useAnimatedKeyboard";
 import { FOOD_CATEGORIES, staticFoodDatabase } from "../services/foodDatabase";
 import { searchOpenFoodFacts } from "../services/openFoodFacts";
 import { getDominantColor } from "../utils/foodUtils";
@@ -124,6 +126,7 @@ export default function SearchFoodScreen({
 }) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
+  const keyboardPadding = useAnimatedKeyboard();
   const styles = getStyles(theme);
   const {
     customFoods,
@@ -870,7 +873,7 @@ export default function SearchFoodScreen({
             activeOpacity={1}
             onPress={() => setSelectedMealForAdd(null)}
           />
-          <View style={[styles.modalSheet, { maxHeight: "80%" }]}>
+          <Animated.View style={[styles.modalSheet, { maxHeight: "80%", marginBottom: keyboardPadding }]}>
             <View style={styles.modalHandle} />
             <Text style={styles.modalTitle}>{selectedMealForAdd?.name}</Text>
             <Text style={styles.modalSubtitle}>
@@ -964,7 +967,7 @@ export default function SearchFoodScreen({
                 <Text style={styles.confirmTxt}>Confirmar</Text>
               </TouchableOpacity>
             </View>
-          </View>
+          </Animated.View>
         </View>
       </Modal>
 
@@ -976,7 +979,7 @@ export default function SearchFoodScreen({
             activeOpacity={1}
             onPress={() => setSelectedFood(null)}
           />
-          <View style={[styles.modalSheet, { maxHeight: "90%" }]}>
+          <Animated.View style={[styles.modalSheet, { maxHeight: "90%", marginBottom: keyboardPadding }]}>
             <View style={styles.modalHandle} />
             <ScrollView
               showsVerticalScrollIndicator={false}
@@ -1085,7 +1088,7 @@ export default function SearchFoodScreen({
                 </TouchableOpacity>
               </View>
             </ScrollView>
-          </View>
+          </Animated.View>
         </View>
       </Modal>
 
@@ -1102,7 +1105,7 @@ export default function SearchFoodScreen({
       {/* ── Modal: Meal Builder ── */}
       <Modal visible={mealBuilderOpen} transparent animationType="slide">
         <View style={styles.mealBuilderOverlay}>
-          <View style={styles.mealBuilderSheet}>
+          <Animated.View style={[styles.mealBuilderSheet, { marginBottom: keyboardPadding }]}>
             {/* Header */}
             <View style={styles.mealBuilderHeader}>
               <TouchableOpacity
@@ -1373,7 +1376,7 @@ export default function SearchFoodScreen({
 
               <View style={{ height: 40 }} />
             </ScrollView>
-          </View>
+          </Animated.View>
         </View>
       </Modal>
 
@@ -1385,7 +1388,7 @@ export default function SearchFoodScreen({
             activeOpacity={1}
             onPress={() => setAddingIngredient(null)}
           />
-          <View style={styles.modalSheet}>
+          <Animated.View style={[styles.modalSheet, { marginBottom: keyboardPadding }]}>
             <View style={styles.modalHandle} />
             <Text style={styles.modalTitle}>{addingIngredient?.name}</Text>
             <Text style={styles.modalSubtitle}>Quantidade em gramas</Text>
@@ -1459,14 +1462,14 @@ export default function SearchFoodScreen({
                 <Text style={styles.confirmTxt}>Adicionar</Text>
               </TouchableOpacity>
             </View>
-          </View>
+          </Animated.View>
         </View>
       </Modal>
 
       {/* ── Modal: Food Creator ── */}
       <Modal visible={foodCreatorOpen} transparent animationType="slide">
         <View style={styles.mealBuilderOverlay}>
-          <View style={styles.mealBuilderSheet}>
+          <Animated.View style={[styles.mealBuilderSheet, { marginBottom: keyboardPadding }]}>
             {/* Header */}
             <View style={styles.mealBuilderHeader}>
               <TouchableOpacity
@@ -1634,7 +1637,7 @@ export default function SearchFoodScreen({
               </View>
               <View style={{ height: 100 }} />
             </ScrollView>
-          </View>
+          </Animated.View>
         </View>
       </Modal>
     </View>
@@ -1654,6 +1657,7 @@ function EditFoodModal({ food, onClose, onSave }: EditFoodModalProps) {
   const { theme } = useTheme();
   const styles = getStyles(theme);
   const { showAlert } = useMacros();
+  const keyboardPadding = useAnimatedKeyboard();
   const [name, setName] = useState("");
   const [protein, setProtein] = useState("");
   const [carbs, setCarbs] = useState("");
@@ -1696,8 +1700,8 @@ function EditFoodModal({ food, onClose, onSave }: EditFoodModalProps) {
           activeOpacity={1}
           onPress={onClose}
         />
-        <View
-          style={[styles.modalSheet, { paddingBottom: 24, maxHeight: "90%" }]}
+        <Animated.View
+          style={[styles.modalSheet, { paddingBottom: 24, maxHeight: "90%", marginBottom: keyboardPadding }]}
         >
           <View style={styles.modalHandle} />
           <ScrollView
@@ -1782,7 +1786,7 @@ function EditFoodModal({ food, onClose, onSave }: EditFoodModalProps) {
               </TouchableOpacity>
             </View>
           </ScrollView>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );

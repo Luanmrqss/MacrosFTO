@@ -1,18 +1,28 @@
 import { useEffect, useRef } from "react";
-import { Animated, Keyboard, Platform } from "react-native";
+import { Animated, Keyboard, NativeModules, Platform } from "react-native";
 
 /**
  * Hook that tracks keyboard height using Animated.Value.
- * Unlike useState-based approaches, this runs on the native animation
- * thread, producing smooth transitions without React re-renders.
  *
- * Usage: place an <Animated.View style={{ height: keyboardPadding }} />
- * at the bottom of your ScrollView content inside modals.
+ * In Expo Go, Modals natively inherit adjustResize so applying our own
+ * padding causes an extreme double-shift. In a standalone APK, Modals
+ * default to adjustPan (not resizing), so we MUST apply the offset manually.
  */
+
+// NativeModules.ExponentConstants exists in Expo Go (and some Expo builds).
+// We cautiously identify Expo Go so we skip manual offset there.
+const expoConstants = NativeModules.ExponentConstants;
+const IS_EXPO_GO = expoConstants?.appOwnership === "expo";
+
 export function useAnimatedKeyboard() {
   const keyboardPadding = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
+    // If Expo Go is natively resizing the screen, we don't apply our manual layout push.
+    if (IS_EXPO_GO && Platform.OS === "android") {
+      return;
+    }
+
     const showEvent =
       Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
     const hideEvent =
