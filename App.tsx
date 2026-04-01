@@ -1,4 +1,4 @@
-import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import { createMaterialTopTabNavigator } from "@react-navigation/material-top-tabs";
 import {
   DarkTheme,
   NavigationContainer,
@@ -9,8 +9,8 @@ import { BlurView } from "expo-blur";
 import { StatusBar } from "expo-status-bar";
 import { BarChart3, Home, Library, User } from "lucide-react-native";
 import React from "react";
-import { StyleSheet, View } from "react-native";
-import { SafeAreaProvider } from "react-native-safe-area-context";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Food, MacrosProvider } from "./src/context/MacrosContext";
 import { ThemeProvider, useTheme } from "./src/context/ThemeContext";
@@ -34,68 +34,82 @@ export type RootStackParamList = {
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
-const Tab = createBottomTabNavigator();
+const Tab = createMaterialTopTabNavigator();
 
 function MainTabs() {
   const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
+
+  const TAB_BAR_HEIGHT = 65;
+  const TAB_BAR_BOTTOM = 25;
+  const TAB_BAR_HORIZONTAL = 20;
 
   return (
     <Tab.Navigator
-      screenOptions={{
-        headerShown: false,
-        tabBarBackground: () => (
+      tabBarPosition="bottom"
+      initialRouteName="HomeTab"
+      tabBar={({ state, descriptors, navigation }) => {
+        return (
           <View
             style={{
-              flex: 1,
+              position: "absolute",
+              bottom: TAB_BAR_BOTTOM + insets.bottom,
+              left: TAB_BAR_HORIZONTAL,
+              right: TAB_BAR_HORIZONTAL,
+              height: TAB_BAR_HEIGHT,
               borderRadius: 40,
               overflow: "hidden",
               borderWidth: 1,
-              borderColor:
-                theme.colors.borderLight || "rgba(255, 255, 255, 0.15)",
+              borderColor: theme.colors.borderLight || "rgba(255,255,255,0.15)",
+              elevation: 10,
+              shadowColor: "#000",
+              shadowOffset: { width: 0, height: 4 },
+              shadowOpacity: 0.3,
+              shadowRadius: 15,
             }}
           >
-            <BlurView
-              tint="dark"
-              intensity={70}
-              style={StyleSheet.absoluteFill}
-            />
-            {/* Overlay a tint block so the theme plays along and makes it darker/less transparent */}
-            <View
-              style={[
-                StyleSheet.absoluteFill,
-                { backgroundColor: theme.colors.surface, opacity: 0.95 },
-              ]}
-            />
+            <BlurView tint="dark" intensity={80} style={StyleSheet.absoluteFillObject} />
+            <View style={[StyleSheet.absoluteFillObject, { backgroundColor: theme.colors.surface, opacity: 0.85 }]} />
+            <View style={{ flex: 1, flexDirection: "row", alignItems: "center" }}>
+              {state.routes.map((route, index) => {
+                const { options } = descriptors[route.key];
+                const label = options.tabBarLabel !== undefined ? options.tabBarLabel : route.name;
+
+                const isFocused = state.index === index;
+                const color = isFocused ? theme.colors.primary : theme.colors.textMuted;
+
+                const onPress = () => {
+                  const event = navigation.emit({
+                    type: "tabPress",
+                    target: route.key,
+                    canPreventDefault: true,
+                  });
+
+                  if (!isFocused && !event.defaultPrevented) {
+                    navigation.navigate(route.name);
+                  }
+                };
+
+                const Icon = options.tabBarIcon;
+
+                return (
+                  <TouchableOpacity
+                    key={index}
+                    accessibilityRole="button"
+                    accessibilityState={isFocused ? { selected: true } : {}}
+                    accessibilityLabel={options.tabBarAccessibilityLabel}
+                    testID={options.tabBarTestID}
+                    onPress={onPress}
+                    style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
+                  >
+                    {Icon ? Icon({ color, focused: isFocused } as any) : null}
+                    <Text style={{ color, fontSize: 10, marginTop: 4, fontWeight: "600" }}>{label as string}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
           </View>
-        ),
-        tabBarStyle: {
-          position: "absolute",
-          bottom: 25,
-          left: 20,
-          right: 20,
-          elevation: 0, // Zera no Android para matar a sombra de iluminação superior
-          backgroundColor: "transparent",
-          borderRadius: 40,
-          height: 65,
-          borderTopWidth: 0,
-          paddingBottom: 10,
-          paddingTop: 10,
-          shadowColor: "#000",
-          shadowOffset: { width: 0, height: 0 },
-          shadowOpacity: 0.25,
-          shadowRadius: 15,
-        },
-        tabBarActiveTintColor: theme.colors.primary,
-        tabBarInactiveTintColor: theme.colors.textMuted,
-        tabBarLabelStyle: {
-          fontSize: 10,
-          fontWeight: "600",
-          paddingBottom: 5,
-        },
-        tabBarItemStyle: {
-          justifyContent: "center",
-          alignItems: "center",
-        },
+        );
       }}
     >
       <Tab.Screen
@@ -103,9 +117,7 @@ function MainTabs() {
         component={HomeScreen}
         options={{
           tabBarLabel: "Home",
-          tabBarIcon: ({ color, size }) => (
-            <Home size={size} color={color} strokeWidth={2.5} />
-          ),
+          tabBarIcon: ({ color }) => <Home size={22} color={color} strokeWidth={2.5} />,
         }}
       />
       <Tab.Screen
@@ -113,9 +125,7 @@ function MainTabs() {
         component={StatsScreen}
         options={{
           tabBarLabel: "Estatísticas",
-          tabBarIcon: ({ color, size }) => (
-            <BarChart3 size={size} color={color} strokeWidth={2} />
-          ),
+          tabBarIcon: ({ color }) => <BarChart3 size={22} color={color} strokeWidth={2} />,
         }}
       />
       <Tab.Screen
@@ -123,9 +133,7 @@ function MainTabs() {
         component={SearchFoodScreen}
         options={{
           tabBarLabel: "Biblioteca",
-          tabBarIcon: ({ color, size }) => (
-            <Library size={size} color={color} strokeWidth={2} />
-          ),
+          tabBarIcon: ({ color }) => <Library size={22} color={color} strokeWidth={2} />,
         }}
         initialParams={{ mealKey: "breakfast", mealName: "Refeição" }}
       />
@@ -134,9 +142,7 @@ function MainTabs() {
         component={ProfileScreen}
         options={{
           tabBarLabel: "Perfil",
-          tabBarIcon: ({ color, size }) => (
-            <User size={size} color={color} strokeWidth={2} />
-          ),
+          tabBarIcon: ({ color }) => <User size={22} color={color} strokeWidth={2} />,
         }}
       />
     </Tab.Navigator>
@@ -164,6 +170,7 @@ function AppContent() {
       <StatusBar style="light" />
       <Stack.Navigator
         screenOptions={{
+          animation: "slide_from_right",
           headerStyle: {
             backgroundColor: theme.colors.surface,
           },

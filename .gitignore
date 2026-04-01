@@ -57,3 +57,6 @@ app-example
 # generated native folders
 /ios
 /android
+
+# Docs and Project Plans
+docs/

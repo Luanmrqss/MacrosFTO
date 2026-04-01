@@ -22,11 +22,13 @@ import {
   Sandwich,
   Sunset,
   Trash2,
-  UtensilsCrossed
+  UtensilsCrossed,
 } from "lucide-react-native";
 import React, { useEffect, useState } from "react";
 import {
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -39,10 +41,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RootStackParamList } from "../../App";
 import CalorieRing from "../components/CalorieRing";
 import MacroChip from "../components/MacroChip";
-import { useMacros, EatenFood, MealKey } from "../context/MacrosContext";
-import { useKeyboardOffset } from "../hooks/useKeyboardOffset";
+import { EatenFood, MealKey, useMacros } from "../context/MacrosContext";
 import { useTheme } from "../context/ThemeContext";
-import { theme as legacyTheme } from "../styles/theme";
 import { getLocalDateString } from "../utils/dateUtils";
 
 const AVAILABLE_ICONS = {
@@ -95,7 +95,6 @@ export default function HomeScreen() {
   const { theme } = useTheme();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
-  const keyboardHeight = useKeyboardOffset();
   const styles = getStyles(theme);
 
   const [editState, setEditState] = useState<EditState | null>(null);
@@ -707,7 +706,13 @@ export default function HomeScreen() {
 
       {/* Edit Food Modal */}
       <Modal visible={!!editState} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          keyboardVerticalOffset={
+            Platform.OS === "ios" ? 0 : -(StatusBar.currentHeight || 24)
+          }
+        >
           <TouchableOpacity
             style={{ flex: 1 }}
             activeOpacity={1}
@@ -716,7 +721,7 @@ export default function HomeScreen() {
           <View
             style={[
               styles.modalSheet,
-              { paddingBottom: insets.bottom + 16, maxHeight: "90%", marginBottom: keyboardHeight },
+              { paddingBottom: insets.bottom + 16, maxHeight: "90%" },
             ]}
           >
             <View style={styles.modalHandle} />
@@ -799,12 +804,18 @@ export default function HomeScreen() {
               </View>
             </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Edit Meal Info Modal */}
       <Modal visible={!!mealEditKey} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          keyboardVerticalOffset={
+            Platform.OS === "ios" ? 0 : -(StatusBar.currentHeight || 24)
+          }
+        >
           <TouchableOpacity
             style={{ flex: 1 }}
             activeOpacity={1}
@@ -813,7 +824,7 @@ export default function HomeScreen() {
           <View
             style={[
               styles.modalSheet,
-              { paddingBottom: insets.bottom + 16, maxHeight: "90%", marginBottom: keyboardHeight },
+              { paddingBottom: insets.bottom + 16, maxHeight: "90%" },
             ]}
           >
             <View style={styles.modalHandle} />
@@ -929,12 +940,18 @@ export default function HomeScreen() {
               </View>
             </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Exercise Edit Modal */}
       <Modal visible={exerciseEditVisible} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          keyboardVerticalOffset={
+            Platform.OS === "ios" ? 0 : -(StatusBar.currentHeight || 24)
+          }
+        >
           <TouchableOpacity
             style={{ flex: 1 }}
             activeOpacity={1}
@@ -943,7 +960,7 @@ export default function HomeScreen() {
           <View
             style={[
               styles.modalSheet,
-              { paddingBottom: insets.bottom + 16, maxHeight: "90%", marginBottom: keyboardHeight },
+              { paddingBottom: insets.bottom + 16, maxHeight: "90%" },
             ]}
           >
             <View style={styles.modalHandle} />
@@ -1023,7 +1040,7 @@ export default function HomeScreen() {
               </View>
             </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -1035,555 +1052,555 @@ function getStyles(theme: any) {
       flex: 1,
       backgroundColor: theme.colors.background,
     },
-  scroll: { flex: 1 },
-  scrollContent: {
-    paddingHorizontal: theme.spacing.m,
-    paddingTop: 12,
-  },
+    scroll: { flex: 1 },
+    scrollContent: {
+      paddingHorizontal: theme.spacing.m,
+      paddingTop: 12,
+    },
 
-  // ── Header ──
-  dashboardHeader: {
-    marginBottom: theme.spacing.l,
-    paddingTop: theme.spacing.s,
-  },
-  userRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 4,
-    marginBottom: theme.spacing.l,
-  },
-  greetingHeader: {
-    fontSize: theme.fontSize.xxl,
-    fontWeight: "900",
-    color: theme.colors.text,
-    letterSpacing: -0.5,
-  },
-  dateHeader: {
-    fontSize: theme.fontSize.s,
-    color: theme.colors.textMuted,
-    marginTop: 2,
-    fontWeight: "600",
-  },
-  dateToggleBtn: {
-    paddingVertical: 4,
-  },
-  dateTextRow: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  dateStripContainer: {
-    marginHorizontal: -theme.spacing.m,
-  },
-  dateStrip: {
-    paddingHorizontal: theme.spacing.m,
-    gap: 10,
-    paddingBottom: 4,
-  },
-  dateCard: {
-    width: 58,
-    height: 72,
-    borderRadius: 18,
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: theme.colors.borderLight,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  dateCardActive: {
-    backgroundColor: theme.colors.primary,
-    borderColor: theme.colors.primary,
-    shadowColor: theme.colors.primary,
-    shadowOpacity: 0.4,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  dayName: {
-    fontSize: 10,
-    fontWeight: "700",
-    color: theme.colors.textMuted,
-    marginBottom: 4,
-  },
-  dayNameActive: {
-    color: "rgba(255,255,255,0.8)",
-  },
-  dayNum: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: theme.colors.text,
-  },
-  dayNumActive: {
-    color: "#fff",
-  },
-  activeDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: "#fff",
-    marginTop: 4,
-    position: "absolute",
-    bottom: 8,
-  },
-  avatar: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: theme.colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarText: {
-    color: theme.colors.background,
-    fontSize: 16,
-    fontWeight: "800",
-  },
+    // ── Header ──
+    dashboardHeader: {
+      marginBottom: theme.spacing.l,
+      paddingTop: theme.spacing.s,
+    },
+    userRow: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      paddingHorizontal: 4,
+      marginBottom: theme.spacing.l,
+    },
+    greetingHeader: {
+      fontSize: theme.fontSize.xxl,
+      fontWeight: "900",
+      color: theme.colors.text,
+      letterSpacing: -0.5,
+    },
+    dateHeader: {
+      fontSize: theme.fontSize.s,
+      color: theme.colors.textMuted,
+      marginTop: 2,
+      fontWeight: "600",
+    },
+    dateToggleBtn: {
+      paddingVertical: 4,
+    },
+    dateTextRow: {
+      flexDirection: "row",
+      alignItems: "center",
+    },
+    dateStripContainer: {
+      marginHorizontal: -theme.spacing.m,
+    },
+    dateStrip: {
+      paddingHorizontal: theme.spacing.m,
+      gap: 10,
+      paddingBottom: 4,
+    },
+    dateCard: {
+      width: 58,
+      height: 72,
+      borderRadius: 18,
+      backgroundColor: theme.colors.surface,
+      borderWidth: 1,
+      borderColor: theme.colors.borderLight,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    dateCardActive: {
+      backgroundColor: theme.colors.primary,
+      borderColor: theme.colors.primary,
+      shadowColor: theme.colors.primary,
+      shadowOpacity: 0.4,
+      shadowRadius: 8,
+      elevation: 4,
+    },
+    dayName: {
+      fontSize: 10,
+      fontWeight: "700",
+      color: theme.colors.textMuted,
+      marginBottom: 4,
+    },
+    dayNameActive: {
+      color: "rgba(255,255,255,0.8)",
+    },
+    dayNum: {
+      fontSize: 18,
+      fontWeight: "800",
+      color: theme.colors.text,
+    },
+    dayNumActive: {
+      color: "#fff",
+    },
+    activeDot: {
+      width: 4,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: "#fff",
+      marginTop: 4,
+      position: "absolute",
+      bottom: 8,
+    },
+    avatar: {
+      width: 42,
+      height: 42,
+      borderRadius: 21,
+      backgroundColor: theme.colors.primary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    avatarText: {
+      color: theme.colors.background,
+      fontSize: 16,
+      fontWeight: "800",
+    },
 
-  // ── Ring Card ──
-  ringCard: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.borderRadius.xl,
-    paddingHorizontal: theme.spacing.m,
-    paddingVertical: theme.spacing.l,
-    alignItems: "center",
-    marginBottom: theme.spacing.m,
-    borderWidth: 1,
-    borderColor: theme.colors.borderLight,
-  },
-  macroRow: {
-    flexDirection: "row",
-    marginTop: theme.spacing.l,
-    width: "100%",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
-  },
+    // ── Ring Card ──
+    ringCard: {
+      backgroundColor: theme.colors.surface,
+      borderRadius: theme.borderRadius.xl,
+      paddingHorizontal: theme.spacing.m,
+      paddingVertical: theme.spacing.l,
+      alignItems: "center",
+      marginBottom: theme.spacing.m,
+      borderWidth: 1,
+      borderColor: theme.colors.borderLight,
+    },
+    macroRow: {
+      flexDirection: "row",
+      marginTop: theme.spacing.l,
+      width: "100%",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 8,
+    },
 
-  // ── Section ──
-  sectionHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: theme.spacing.s,
-    marginTop: 4,
-  },
-  sectionTitle: {
-    fontSize: theme.fontSize.l,
-    fontWeight: "700",
-    color: theme.colors.text,
-  },
-  sectionActionBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  sectionAction: {
-    fontSize: theme.fontSize.s,
-    color: theme.colors.primary,
-    fontWeight: "600",
-  },
+    // ── Section ──
+    sectionHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: theme.spacing.s,
+      marginTop: 4,
+    },
+    sectionTitle: {
+      fontSize: theme.fontSize.l,
+      fontWeight: "700",
+      color: theme.colors.text,
+    },
+    sectionActionBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+    },
+    sectionAction: {
+      fontSize: theme.fontSize.s,
+      color: theme.colors.primary,
+      fontWeight: "600",
+    },
 
-  // ── Meal Card ──
-  mealCard: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.borderRadius.l,
-    marginBottom: theme.spacing.m,
-    overflow: "hidden",
-    borderWidth: 1,
-    borderColor: theme.colors.borderLight,
-  },
-  mealHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    padding: theme.spacing.m,
-  },
-  mealLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    flex: 1,
-  },
-  mealIconBg: {
-    width: 42,
-    height: 42,
-    borderRadius: theme.borderRadius.m,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  mealTitle: {
-    fontSize: theme.fontSize.m,
-    fontWeight: "700",
-    color: theme.colors.text,
-  },
-  mealSubtitle: {
-    fontSize: theme.fontSize.xs,
-    color: theme.colors.textMuted,
-    marginTop: 2,
-  },
-  mealRight: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  calsBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: theme.borderRadius.full,
-  },
-  calsBadgeText: {
-    fontSize: theme.fontSize.xs,
-    fontWeight: "700",
-  },
-  addMealBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+    // ── Meal Card ──
+    mealCard: {
+      backgroundColor: theme.colors.surface,
+      borderRadius: theme.borderRadius.l,
+      marginBottom: theme.spacing.m,
+      overflow: "hidden",
+      borderWidth: 1,
+      borderColor: theme.colors.borderLight,
+    },
+    mealHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      padding: theme.spacing.m,
+    },
+    mealLeft: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      flex: 1,
+    },
+    mealIconBg: {
+      width: 42,
+      height: 42,
+      borderRadius: theme.borderRadius.m,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    mealTitle: {
+      fontSize: theme.fontSize.m,
+      fontWeight: "700",
+      color: theme.colors.text,
+    },
+    mealSubtitle: {
+      fontSize: theme.fontSize.xs,
+      color: theme.colors.textMuted,
+      marginTop: 2,
+    },
+    mealRight: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+    },
+    calsBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: theme.borderRadius.full,
+    },
+    calsBadgeText: {
+      fontSize: theme.fontSize.xs,
+      fontWeight: "700",
+    },
+    addMealBtn: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      alignItems: "center",
+      justifyContent: "center",
+    },
 
-  // ── Food Items ──
-  foodList: {
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.borderLight,
-    paddingHorizontal: theme.spacing.m,
-  },
-  foodRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderLight,
-  },
-  foodLeft: { flex: 1 },
-  foodName: {
-    fontSize: theme.fontSize.m,
-    color: theme.colors.text,
-    fontWeight: "500",
-  },
-  foodDetail: {
-    fontSize: theme.fontSize.xs,
-    color: theme.colors.textMuted,
-    marginTop: 2,
-  },
-  foodRight: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginLeft: 8,
-  },
-  foodCals: {
-    fontSize: theme.fontSize.s,
-    fontWeight: "700",
-    color: theme.colors.text,
-  },
-  actionBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+    // ── Food Items ──
+    foodList: {
+      borderTopWidth: 1,
+      borderTopColor: theme.colors.borderLight,
+      paddingHorizontal: theme.spacing.m,
+    },
+    foodRow: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      paddingVertical: 10,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.colors.borderLight,
+    },
+    foodLeft: { flex: 1 },
+    foodName: {
+      fontSize: theme.fontSize.m,
+      color: theme.colors.text,
+      fontWeight: "500",
+    },
+    foodDetail: {
+      fontSize: theme.fontSize.xs,
+      color: theme.colors.textMuted,
+      marginTop: 2,
+    },
+    foodRight: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      marginLeft: 8,
+    },
+    foodCals: {
+      fontSize: theme.fontSize.s,
+      fontWeight: "700",
+      color: theme.colors.text,
+    },
+    actionBtn: {
+      width: 28,
+      height: 28,
+      borderRadius: 8,
+      alignItems: "center",
+      justifyContent: "center",
+    },
 
-  // ── Edit Modal ──
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.7)",
-    justifyContent: "flex-end",
-  },
-  modalSheet: {
-    backgroundColor: theme.colors.surface,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    padding: theme.spacing.l,
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.borderLight,
-  },
-  modalHandle: {
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: theme.colors.borderLight,
-    alignSelf: "center",
-    marginBottom: theme.spacing.m,
-  },
-  modalTitle: {
-    fontSize: theme.fontSize.l,
-    fontWeight: "800",
-    color: theme.colors.text,
-    textAlign: "center",
-    marginBottom: 4,
-  },
-  modalSubtitle: {
-    fontSize: theme.fontSize.s,
-    color: theme.colors.textMuted,
-    textAlign: "center",
-    marginBottom: theme.spacing.l,
-  },
-  gramRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: theme.spacing.m,
-    gap: 12,
-  },
-  gramInput: {
-    backgroundColor: theme.colors.surfaceSelected,
-    color: theme.colors.text,
-    fontSize: 28,
-    fontWeight: "800",
-    padding: theme.spacing.m,
-    borderRadius: theme.borderRadius.m,
-    width: 100,
-    textAlign: "center",
-    borderWidth: 2,
-    borderColor: theme.colors.primary,
-  },
-  gramUnit: {
-    color: theme.colors.textSecondary,
-    fontSize: theme.fontSize.l,
-  },
-  previewRow: {
-    flexDirection: "row",
-    justifyContent: "space-around",
-    backgroundColor: theme.colors.surfaceSelected,
-    borderRadius: theme.borderRadius.m,
-    padding: theme.spacing.m,
-    marginBottom: theme.spacing.l,
-  },
-  previewItem: { alignItems: "center" },
-  previewValue: {
-    fontSize: theme.fontSize.l,
-    fontWeight: "800",
-  },
-  previewUnit: {
-    fontSize: 10,
-    color: theme.colors.textMuted,
-    marginTop: -2,
-  },
-  previewLabel: {
-    fontSize: 10,
-    color: theme.colors.textSecondary,
-    marginTop: 4,
-  },
-  modalActions: {
-    flexDirection: "row",
-    gap: 10,
-  },
-  cancelBtn: {
-    flex: 1,
-    padding: theme.spacing.m,
-    alignItems: "center",
-    backgroundColor: theme.colors.surfaceSelected,
-    borderRadius: theme.borderRadius.m,
-  },
-  cancelTxt: {
-    color: theme.colors.textSecondary,
-    fontSize: theme.fontSize.m,
-    fontWeight: "600",
-  },
-  confirmBtn: {
-    flex: 2,
-    flexDirection: "row",
-    padding: theme.spacing.m,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: theme.colors.primary,
-    borderRadius: theme.borderRadius.m,
-    shadowColor: theme.colors.primary,
-    shadowOpacity: 0.4,
-    shadowRadius: 8,
-    elevation: 4,
-    gap: 6,
-  },
-  confirmTxt: {
-    color: "#fff",
-    fontSize: theme.fontSize.m,
-    fontWeight: "700",
-  },
-  // ── Meal Edit Fields ──
-  editFieldRow: {
-    marginBottom: theme.spacing.m,
-  },
-  editLabel: {
-    fontSize: 10,
-    fontWeight: "700",
-    color: theme.colors.textMuted,
-    letterSpacing: 1.2,
-    marginBottom: 6,
-  },
-  editInput: {
-    backgroundColor: theme.colors.surfaceSelected,
-    color: theme.colors.text,
-    fontSize: theme.fontSize.m,
-    borderRadius: theme.borderRadius.m,
-    paddingHorizontal: theme.spacing.m,
-    paddingVertical: 12,
-    borderWidth: 1.5,
-    borderColor: theme.colors.borderLight,
-  },
-  colorPalette: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 12,
-    marginBottom: theme.spacing.xl,
-    marginTop: 8,
-  },
-  colorCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 2,
-    borderColor: "transparent",
-  },
-  colorCircleActive: {
-    borderColor: "#fff",
-  },
+    // ── Edit Modal ──
+    modalOverlay: {
+      flex: 1,
+      backgroundColor: "rgba(0,0,0,0.7)",
+      justifyContent: "flex-end",
+    },
+    modalSheet: {
+      backgroundColor: theme.colors.surface,
+      borderTopLeftRadius: 28,
+      borderTopRightRadius: 28,
+      padding: theme.spacing.l,
+      borderTopWidth: 1,
+      borderTopColor: theme.colors.borderLight,
+    },
+    modalHandle: {
+      width: 40,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: theme.colors.borderLight,
+      alignSelf: "center",
+      marginBottom: theme.spacing.m,
+    },
+    modalTitle: {
+      fontSize: theme.fontSize.l,
+      fontWeight: "800",
+      color: theme.colors.text,
+      textAlign: "center",
+      marginBottom: 4,
+    },
+    modalSubtitle: {
+      fontSize: theme.fontSize.s,
+      color: theme.colors.textMuted,
+      textAlign: "center",
+      marginBottom: theme.spacing.l,
+    },
+    gramRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: theme.spacing.m,
+      gap: 12,
+    },
+    gramInput: {
+      backgroundColor: theme.colors.surfaceSelected,
+      color: theme.colors.text,
+      fontSize: 28,
+      fontWeight: "800",
+      padding: theme.spacing.m,
+      borderRadius: theme.borderRadius.m,
+      width: 100,
+      textAlign: "center",
+      borderWidth: 2,
+      borderColor: theme.colors.primary,
+    },
+    gramUnit: {
+      color: theme.colors.textSecondary,
+      fontSize: theme.fontSize.l,
+    },
+    previewRow: {
+      flexDirection: "row",
+      justifyContent: "space-around",
+      backgroundColor: theme.colors.surfaceSelected,
+      borderRadius: theme.borderRadius.m,
+      padding: theme.spacing.m,
+      marginBottom: theme.spacing.l,
+    },
+    previewItem: { alignItems: "center" },
+    previewValue: {
+      fontSize: theme.fontSize.l,
+      fontWeight: "800",
+    },
+    previewUnit: {
+      fontSize: 10,
+      color: theme.colors.textMuted,
+      marginTop: -2,
+    },
+    previewLabel: {
+      fontSize: 10,
+      color: theme.colors.textSecondary,
+      marginTop: 4,
+    },
+    modalActions: {
+      flexDirection: "row",
+      gap: 10,
+    },
+    cancelBtn: {
+      flex: 1,
+      padding: theme.spacing.m,
+      alignItems: "center",
+      backgroundColor: theme.colors.surfaceSelected,
+      borderRadius: theme.borderRadius.m,
+    },
+    cancelTxt: {
+      color: theme.colors.textSecondary,
+      fontSize: theme.fontSize.m,
+      fontWeight: "600",
+    },
+    confirmBtn: {
+      flex: 2,
+      flexDirection: "row",
+      padding: theme.spacing.m,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: theme.colors.primary,
+      borderRadius: theme.borderRadius.m,
+      shadowColor: theme.colors.primary,
+      shadowOpacity: 0.4,
+      shadowRadius: 8,
+      elevation: 4,
+      gap: 6,
+    },
+    confirmTxt: {
+      color: "#fff",
+      fontSize: theme.fontSize.m,
+      fontWeight: "700",
+    },
+    // ── Meal Edit Fields ──
+    editFieldRow: {
+      marginBottom: theme.spacing.m,
+    },
+    editLabel: {
+      fontSize: 10,
+      fontWeight: "700",
+      color: theme.colors.textMuted,
+      letterSpacing: 1.2,
+      marginBottom: 6,
+    },
+    editInput: {
+      backgroundColor: theme.colors.surfaceSelected,
+      color: theme.colors.text,
+      fontSize: theme.fontSize.m,
+      borderRadius: theme.borderRadius.m,
+      paddingHorizontal: theme.spacing.m,
+      paddingVertical: 12,
+      borderWidth: 1.5,
+      borderColor: theme.colors.borderLight,
+    },
+    colorPalette: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 12,
+      marginBottom: theme.spacing.xl,
+      marginTop: 8,
+    },
+    colorCircle: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      alignItems: "center",
+      justifyContent: "center",
+      borderWidth: 2,
+      borderColor: "transparent",
+    },
+    colorCircleActive: {
+      borderColor: "#fff",
+    },
 
-  // ── Exercise Modal Buttons ──
-  exerciseGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    gap: 10,
-    marginBottom: theme.spacing.m,
-  },
-  exerciseTypeBtn: {
-    width: "48%",
-    height: 48,
-    borderRadius: theme.borderRadius.m,
-    borderWidth: 1.5,
-    borderColor: theme.colors.borderLight,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: theme.colors.surfaceSelected,
-  },
-  exerciseTypeBtnActive: {
-    borderColor: theme.colors.primary,
-    backgroundColor: theme.colors.primary + "15",
-  },
-  exerciseTypeBtnText: {
-    color: theme.colors.textMuted,
-    fontSize: theme.fontSize.m,
-    fontWeight: "600",
-  },
-  exerciseTypeBtnTextActive: {
-    color: theme.colors.primary,
-  },
+    // ── Exercise Modal Buttons ──
+    exerciseGrid: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      justifyContent: "space-between",
+      gap: 10,
+      marginBottom: theme.spacing.m,
+    },
+    exerciseTypeBtn: {
+      width: "48%",
+      height: 48,
+      borderRadius: theme.borderRadius.m,
+      borderWidth: 1.5,
+      borderColor: theme.colors.borderLight,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: theme.colors.surfaceSelected,
+    },
+    exerciseTypeBtnActive: {
+      borderColor: theme.colors.primary,
+      backgroundColor: theme.colors.primary + "15",
+    },
+    exerciseTypeBtnText: {
+      color: theme.colors.textMuted,
+      fontSize: theme.fontSize.m,
+      fontWeight: "600",
+    },
+    exerciseTypeBtnTextActive: {
+      color: theme.colors.primary,
+    },
 
-  // ── Water Tracking ──
-  waterCard: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.borderRadius.l,
-    padding: theme.spacing.m,
-    marginBottom: theme.spacing.m,
-    borderWidth: 1,
-    borderColor: theme.colors.borderLight,
-  },
-  waterHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 16,
-  },
-  waterInfo: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  waterIconBg: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  waterTitle: {
-    fontSize: 22,
-    fontWeight: "900",
-    color: theme.colors.text,
-  },
-  waterUnit: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: theme.colors.textMuted,
-  },
-  waterSubtitle: {
-    fontSize: 12,
-    color: theme.colors.textMuted,
-    marginTop: 2,
-  },
-  waterActions: {
-    flexDirection: "row",
-    gap: 8,
-  },
-  waterBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: theme.colors.surfaceSelected,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: 10,
-    gap: 4,
-    borderWidth: 1,
-    borderColor: theme.colors.borderLight,
-  },
-  waterBtnSmall: {
-    width: 36,
-    height: 36,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: theme.colors.surfaceSelected,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: theme.colors.borderLight,
-  },
-  waterBtnText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: theme.colors.text,
-  },
-  waterProgressTrack: {
-    height: 6,
-    backgroundColor: theme.colors.surfaceSelected,
-    borderRadius: 3,
-    overflow: "hidden",
-  },
-  waterProgressFill: {
-    height: "100%",
-    backgroundColor: theme.colors.secondary,
-    borderRadius: 3,
-  },
-  iconPalette: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 12,
-    marginBottom: theme.spacing.xl,
-    marginTop: 8,
-  },
-  iconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1.5,
-    borderColor: theme.colors.borderLight,
-    backgroundColor: theme.colors.surfaceSelected,
-  },
-  deleteMealBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: theme.borderRadius.m,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: theme.colors.error + "20",
-  },
-});
+    // ── Water Tracking ──
+    waterCard: {
+      backgroundColor: theme.colors.surface,
+      borderRadius: theme.borderRadius.l,
+      padding: theme.spacing.m,
+      marginBottom: theme.spacing.m,
+      borderWidth: 1,
+      borderColor: theme.colors.borderLight,
+    },
+    waterHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: 16,
+    },
+    waterInfo: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+    },
+    waterIconBg: {
+      width: 44,
+      height: 44,
+      borderRadius: 12,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    waterTitle: {
+      fontSize: 22,
+      fontWeight: "900",
+      color: theme.colors.text,
+    },
+    waterUnit: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: theme.colors.textMuted,
+    },
+    waterSubtitle: {
+      fontSize: 12,
+      color: theme.colors.textMuted,
+      marginTop: 2,
+    },
+    waterActions: {
+      flexDirection: "row",
+      gap: 8,
+    },
+    waterBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: theme.colors.surfaceSelected,
+      paddingHorizontal: 10,
+      paddingVertical: 8,
+      borderRadius: 10,
+      gap: 4,
+      borderWidth: 1,
+      borderColor: theme.colors.borderLight,
+    },
+    waterBtnSmall: {
+      width: 36,
+      height: 36,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: theme.colors.surfaceSelected,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: theme.colors.borderLight,
+    },
+    waterBtnText: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: theme.colors.text,
+    },
+    waterProgressTrack: {
+      height: 6,
+      backgroundColor: theme.colors.surfaceSelected,
+      borderRadius: 3,
+      overflow: "hidden",
+    },
+    waterProgressFill: {
+      height: "100%",
+      backgroundColor: theme.colors.secondary,
+      borderRadius: 3,
+    },
+    iconPalette: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 12,
+      marginBottom: theme.spacing.xl,
+      marginTop: 8,
+    },
+    iconCircle: {
+      width: 44,
+      height: 44,
+      borderRadius: 12,
+      alignItems: "center",
+      justifyContent: "center",
+      borderWidth: 1.5,
+      borderColor: theme.colors.borderLight,
+      backgroundColor: theme.colors.surfaceSelected,
+    },
+    deleteMealBtn: {
+      width: 48,
+      height: 48,
+      borderRadius: theme.borderRadius.m,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: theme.colors.error + "20",
+    },
+  });
 }

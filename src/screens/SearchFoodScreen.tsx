@@ -31,7 +31,9 @@ import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -49,11 +51,9 @@ import {
   MealKey,
   useMacros,
 } from "../context/MacrosContext";
+import { useTheme } from "../context/ThemeContext";
 import { FOOD_CATEGORIES, staticFoodDatabase } from "../services/foodDatabase";
 import { searchOpenFoodFacts } from "../services/openFoodFacts";
-import { useKeyboardOffset } from "../hooks/useKeyboardOffset";
-import { useTheme } from "../context/ThemeContext";
-import { theme as legacyTheme } from "../styles/theme";
 import { getDominantColor } from "../utils/foodUtils";
 
 type SearchFoodScreenRouteProp = RouteProp<RootStackParamList, "Search">;
@@ -85,7 +85,16 @@ function MacroBadge({
 }) {
   const { theme } = useTheme();
   return (
-    <View style={[badge.wrap, { backgroundColor: color + "22", borderColor: theme.colors.borderLight, borderWidth: 0.5 }]}>
+    <View
+      style={[
+        badge.wrap,
+        {
+          backgroundColor: color + "22",
+          borderColor: theme.colors.borderLight,
+          borderWidth: 0.5,
+        },
+      ]}
+    >
       <Text style={[badge.text, { color }]}>
         {label} {value}g
       </Text>
@@ -117,7 +126,6 @@ export default function SearchFoodScreen({
 }) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
-  const keyboardHeight = useKeyboardOffset();
   const styles = getStyles(theme);
   const {
     customFoods,
@@ -162,7 +170,8 @@ export default function SearchFoodScreen({
   const [ingGrams, setIngGrams] = useState("100");
   const [ingApiResults, setIngApiResults] = useState<Food[]>([]);
   const [isSearchingIngApi, setIsSearchingIngApi] = useState(false);
-  const [selectedMealForAdd, setSelectedMealForAdd] = useState<CustomMeal | null>(null);
+  const [selectedMealForAdd, setSelectedMealForAdd] =
+    useState<CustomMeal | null>(null);
   const [ingActiveCategory, setIngActiveCategory] = useState("all");
 
   // ── Food creator state ──
@@ -769,7 +778,10 @@ export default function SearchFoodScreen({
             keyExtractor={(item, i) => `${item.id}-${i}`}
             renderItem={renderFoodItem}
             style={{ flex: 1 }}
-            contentContainerStyle={[styles.listContent, isTab && { paddingBottom: 150 }]}
+            contentContainerStyle={[
+              styles.listContent,
+              isTab && { paddingBottom: 150 },
+            ]}
             showsVerticalScrollIndicator={false}
             ListHeaderComponent={() => (
               <>
@@ -796,7 +808,10 @@ export default function SearchFoodScreen({
           />
 
           <View
-            style={[styles.bottomArea, { paddingBottom: insets.bottom + (isTab ? 90 : -8) }]}
+            style={[
+              styles.bottomArea,
+              { paddingBottom: insets.bottom + (isTab ? 90 : -8) },
+            ]}
           >
             <TouchableOpacity style={styles.createBtn} onPress={openCreateFood}>
               <Plus size={18} color="#fff" strokeWidth={2.5} />
@@ -815,7 +830,10 @@ export default function SearchFoodScreen({
             keyExtractor={(item) => item.id}
             renderItem={renderMealItem}
             style={{ flex: 1 }}
-            contentContainerStyle={[styles.listContent, isTab && { paddingBottom: 150 }]}
+            contentContainerStyle={[
+              styles.listContent,
+              isTab && { paddingBottom: 150 },
+            ]}
             showsVerticalScrollIndicator={false}
             ListEmptyComponent={
               <View style={styles.emptyState}>
@@ -833,7 +851,10 @@ export default function SearchFoodScreen({
           />
 
           <View
-            style={[styles.bottomArea, { paddingBottom: insets.bottom + (isTab ? 90 : -8) }]}
+            style={[
+              styles.bottomArea,
+              { paddingBottom: insets.bottom + (isTab ? 90 : -8) },
+            ]}
           >
             <TouchableOpacity style={styles.createBtn} onPress={openCreateMeal}>
               <Plus size={18} color="#fff" strokeWidth={2.5} />
@@ -845,17 +866,25 @@ export default function SearchFoodScreen({
 
       {/* ── Modal: add meal to daily log (Choose where to add) ── */}
       <Modal visible={!!selectedMealForAdd} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          keyboardVerticalOffset={
+            Platform.OS === "ios" ? 0 : -(StatusBar.currentHeight || 24)
+          }
+        >
           <TouchableOpacity
             style={{ flex: 1 }}
             activeOpacity={1}
             onPress={() => setSelectedMealForAdd(null)}
           />
-          <View style={[styles.modalSheet, { maxHeight: '80%', marginBottom: keyboardHeight }]}>
+          <View style={[styles.modalSheet, { maxHeight: "80%" }]}>
             <View style={styles.modalHandle} />
             <Text style={styles.modalTitle}>{selectedMealForAdd?.name}</Text>
-            <Text style={styles.modalSubtitle}>Adicionar esta refeição a qual horário?</Text>
-            
+            <Text style={styles.modalSubtitle}>
+              Adicionar esta refeição a qual horário?
+            </Text>
+
             <View style={styles.mealSelectorGrid}>
               {(Object.keys(mealMetadata) as MealKey[]).map((key) => {
                 const isActive = currentMealKey === key;
@@ -887,13 +916,31 @@ export default function SearchFoodScreen({
 
             <View style={styles.previewRow}>
               {[
-                { l: "Kcal", v: selectedMealForAdd?.totalCalories, c: theme.colors.calories },
-                { l: "P", v: selectedMealForAdd?.totalProtein, c: theme.colors.protein },
-                { l: "C", v: selectedMealForAdd?.totalCarbs, c: theme.colors.carbs },
-                { l: "G", v: selectedMealForAdd?.totalFat, c: theme.colors.fat },
-              ].map(item => (
+                {
+                  l: "Kcal",
+                  v: selectedMealForAdd?.totalCalories,
+                  c: theme.colors.calories,
+                },
+                {
+                  l: "P",
+                  v: selectedMealForAdd?.totalProtein,
+                  c: theme.colors.protein,
+                },
+                {
+                  l: "C",
+                  v: selectedMealForAdd?.totalCarbs,
+                  c: theme.colors.carbs,
+                },
+                {
+                  l: "G",
+                  v: selectedMealForAdd?.totalFat,
+                  c: theme.colors.fat,
+                },
+              ].map((item) => (
                 <View key={item.l} style={styles.previewItem}>
-                  <Text style={[styles.previewValue, { color: item.c }]}>{item.v}</Text>
+                  <Text style={[styles.previewValue, { color: item.c }]}>
+                    {item.v}
+                  </Text>
                   <Text style={styles.previewLabel}>{item.l}</Text>
                 </View>
               ))}
@@ -913,7 +960,11 @@ export default function SearchFoodScreen({
                     addCustomMealToDaily(currentMealKey, selectedMealForAdd);
                     setSelectedMealForAdd(null);
                     navigation.goBack();
-                    showAlert("Sucesso", `${selectedMealForAdd.name} adicionado ao dia!`, "success");
+                    showAlert(
+                      "Sucesso",
+                      `${selectedMealForAdd.name} adicionado ao dia!`,
+                      "success",
+                    );
                   }
                 }}
               >
@@ -922,25 +973,33 @@ export default function SearchFoodScreen({
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* ── Modal: add food to daily meal ── */}
       <Modal visible={!!selectedFood} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          keyboardVerticalOffset={
+            Platform.OS === "ios" ? 0 : -(StatusBar.currentHeight || 24)
+          }
+        >
           <TouchableOpacity
             style={{ flex: 1 }}
             activeOpacity={1}
             onPress={() => setSelectedFood(null)}
           />
-          <View style={[styles.modalSheet, { maxHeight: '90%', marginBottom: keyboardHeight }]}>
+          <View style={[styles.modalSheet, { maxHeight: "90%" }]}>
             <View style={styles.modalHandle} />
-            <ScrollView 
+            <ScrollView
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
             >
               <Text style={styles.modalTitle}>{selectedFood?.name}</Text>
-              <Text style={styles.modalSubtitle}>Adicionar a qual refeição?</Text>
+              <Text style={styles.modalSubtitle}>
+                Adicionar a qual refeição?
+              </Text>
               <View style={styles.mealSelectorGrid}>
                 {(Object.keys(mealMetadata) as MealKey[]).map((key) => {
                   const isActive = currentMealKey === key;
@@ -1006,7 +1065,12 @@ export default function SearchFoodScreen({
                       u: "g",
                       c: theme.colors.carbs,
                     },
-                    { l: "Gordura", v: preview.fat, u: "g", c: theme.colors.fat },
+                    {
+                      l: "Gordura",
+                      v: preview.fat,
+                      u: "g",
+                      c: theme.colors.fat,
+                    },
                   ].map((item) => (
                     <View key={item.l} style={styles.previewItem}>
                       <Text style={[styles.previewValue, { color: item.c }]}>
@@ -1036,7 +1100,7 @@ export default function SearchFoodScreen({
               </View>
             </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* ── Modal: edit food in library ── */}
@@ -1174,7 +1238,12 @@ export default function SearchFoodScreen({
               </View>
 
               {/* Category Scroller for Ingredients */}
-              <View style={[styles.categoriesWrapper, { marginHorizontal: 0, marginBottom: 12 }]}>
+              <View
+                style={[
+                  styles.categoriesWrapper,
+                  { marginHorizontal: 0, marginBottom: 12 },
+                ]}
+              >
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
@@ -1189,7 +1258,7 @@ export default function SearchFoodScreen({
                         style={[
                           styles.categoryChip,
                           isActive && styles.categoryChipActive,
-                          { height: 32, paddingVertical: 0 }
+                          { height: 32, paddingVertical: 0 },
                         ]}
                         onPress={() => setIngActiveCategory(cat.id)}
                       >
@@ -1202,7 +1271,7 @@ export default function SearchFoodScreen({
                           style={[
                             styles.categoryLabel,
                             isActive && styles.categoryLabelActive,
-                            { fontSize: 11 }
+                            { fontSize: 11 },
                           ]}
                         >
                           {cat.label}
@@ -1324,13 +1393,19 @@ export default function SearchFoodScreen({
 
       {/* ── Modal: gram picker for ingredient ── */}
       <Modal visible={!!addingIngredient} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          keyboardVerticalOffset={
+            Platform.OS === "ios" ? 0 : -(StatusBar.currentHeight || 24)
+          }
+        >
           <TouchableOpacity
             style={{ flex: 1 }}
             activeOpacity={1}
             onPress={() => setAddingIngredient(null)}
           />
-          <View style={[styles.modalSheet, { marginBottom: keyboardHeight }]}>
+          <View style={styles.modalSheet}>
             <View style={styles.modalHandle} />
             <Text style={styles.modalTitle}>{addingIngredient?.name}</Text>
             <Text style={styles.modalSubtitle}>Quantidade em gramas</Text>
@@ -1351,8 +1426,7 @@ export default function SearchFoodScreen({
                   {
                     l: "Kcal",
                     v: Math.round(
-                      (addingIngredient.calories *
-                        (parseInt(ingGrams) || 0)) /
+                      (addingIngredient.calories * (parseInt(ingGrams) || 0)) /
                         100,
                     ),
                     c: theme.colors.calories,
@@ -1376,8 +1450,7 @@ export default function SearchFoodScreen({
                   {
                     l: "Gord",
                     v: Math.round(
-                      (addingIngredient.fat * (parseInt(ingGrams) || 0)) /
-                        100,
+                      (addingIngredient.fat * (parseInt(ingGrams) || 0)) / 100,
                     ),
                     c: theme.colors.fat,
                   },
@@ -1407,191 +1480,180 @@ export default function SearchFoodScreen({
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* ── Modal: Food Creator ── */}
       <Modal visible={foodCreatorOpen} transparent animationType="slide">
         <View style={styles.mealBuilderOverlay}>
           <View style={styles.mealBuilderSheet}>
-              {/* Header */}
-              <View style={styles.mealBuilderHeader}>
-                <TouchableOpacity
-                  style={styles.closeBtn}
-                  onPress={() => setFoodCreatorOpen(false)}
-                >
-                  <X
-                    size={20}
-                    color={theme.colors.textSecondary}
-                    strokeWidth={2}
-                  />
-                </TouchableOpacity>
-                <Text style={styles.mealBuilderTitle}>Novo Alimento</Text>
-                <TouchableOpacity
-                  style={styles.saveMealBtn}
-                  onPress={handleSaveNewFood}
-                >
-                  <Check size={18} color="#fff" strokeWidth={2.5} />
-                </TouchableOpacity>
-              </View>
-
-              <ScrollView
-                style={{ flex: 1 }}
-                contentContainerStyle={{ padding: theme.spacing.m }}
-                keyboardShouldPersistTaps="handled"
-                showsVerticalScrollIndicator={false}
+            {/* Header */}
+            <View style={styles.mealBuilderHeader}>
+              <TouchableOpacity
+                style={styles.closeBtn}
+                onPress={() => setFoodCreatorOpen(false)}
               >
-                <View
+                <X
+                  size={20}
+                  color={theme.colors.textSecondary}
+                  strokeWidth={2}
+                />
+              </TouchableOpacity>
+              <Text style={styles.mealBuilderTitle}>Novo Alimento</Text>
+              <TouchableOpacity
+                style={styles.saveMealBtn}
+                onPress={handleSaveNewFood}
+              >
+                <Check size={18} color="#fff" strokeWidth={2.5} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView
+              style={{ flex: 1 }}
+              contentContainerStyle={{ padding: theme.spacing.m }}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 8,
+                  backgroundColor: theme.colors.secondary + "15",
+                  borderRadius: theme.borderRadius.m,
+                  padding: theme.spacing.m,
+                  marginBottom: theme.spacing.l,
+                  borderWidth: 1,
+                  borderColor: theme.colors.secondary + "30",
+                }}
+              >
+                <Info
+                  size={14}
+                  color={theme.colors.secondary}
+                  strokeWidth={2}
+                />
+                <Text
                   style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 8,
-                    backgroundColor: theme.colors.secondary + "15",
-                    borderRadius: theme.borderRadius.m,
-                    padding: theme.spacing.m,
-                    marginBottom: theme.spacing.l,
-                    borderWidth: 1,
-                    borderColor: theme.colors.secondary + "30",
+                    fontSize: 12,
+                    color: theme.colors.secondary,
+                    fontWeight: "500",
                   }}
                 >
-                  <Info
-                    size={14}
-                    color={theme.colors.secondary}
-                    strokeWidth={2}
-                  />
-                  <Text
-                    style={{
-                      fontSize: 12,
-                      color: theme.colors.secondary,
-                      fontWeight: "500",
-                    }}
-                  >
-                    Todos os valores são por 100g do alimento
-                  </Text>
-                </View>
+                  Todos os valores são por 100g do alimento
+                </Text>
+              </View>
 
-                {/* Name */}
-                <Text style={styles.listSection}>NOME DO ALIMENTO</Text>
-                <View
-                  style={[
-                    styles.mealNameRow,
-                    { marginHorizontal: 0, marginTop: 0 },
-                    newFoodNameFocused && { borderColor: theme.colors.primary },
-                  ]}
-                >
-                  <Tag
-                    size={16}
-                    color={theme.colors.textMuted}
-                    strokeWidth={2}
-                  />
+              {/* Name */}
+              <Text style={styles.listSection}>NOME DO ALIMENTO</Text>
+              <View
+                style={[
+                  styles.mealNameRow,
+                  { marginHorizontal: 0, marginTop: 0 },
+                  newFoodNameFocused && { borderColor: theme.colors.primary },
+                ]}
+              >
+                <Tag size={16} color={theme.colors.textMuted} strokeWidth={2} />
+                <TextInput
+                  style={styles.mealNameInput}
+                  placeholder="Ex: Frango Grelhado"
+                  placeholderTextColor={theme.colors.textMuted}
+                  value={newFoodName}
+                  onChangeText={setNewFoodName}
+                  onFocus={() => setNewFoodNameFocused(true)}
+                  onBlur={() => setNewFoodNameFocused(false)}
+                />
+              </View>
+
+              {/* Macros */}
+              <Text style={styles.listSection}>MACRONUTRIENTES (100G)</Text>
+              <View style={{ flexDirection: "row", gap: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={[styles.editLabel, { color: theme.colors.protein }]}
+                  >
+                    PROTEÍNA
+                  </Text>
                   <TextInput
-                    style={styles.mealNameInput}
-                    placeholder="Ex: Frango Grelhado"
-                    placeholderTextColor={theme.colors.textMuted}
-                    value={newFoodName}
-                    onChangeText={setNewFoodName}
-                    onFocus={() => setNewFoodNameFocused(true)}
-                    onBlur={() => setNewFoodNameFocused(false)}
-                  />
-                </View>
-
-                {/* Macros */}
-                <Text style={styles.listSection}>MACRONUTRIENTES (100G)</Text>
-                <View style={{ flexDirection: "row", gap: 10 }}>
-                  <View style={{ flex: 1 }}>
-                    <Text
-                      style={[
-                        styles.editLabel,
-                        { color: theme.colors.protein },
-                      ]}
-                    >
-                      PROTEÍNA
-                    </Text>
-                    <TextInput
-                      style={[
-                        styles.editInput,
-                        { borderColor: theme.colors.protein + "44" },
-                      ]}
-                      placeholder="0"
-                      placeholderTextColor={theme.colors.textMuted}
-                      value={newFoodProtein}
-                      onChangeText={setNewFoodProtein}
-                      keyboardType="numeric"
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text
-                      style={[styles.editLabel, { color: theme.colors.carbs }]}
-                    >
-                      CARBS
-                    </Text>
-                    <TextInput
-                      style={[
-                        styles.editInput,
-                        { borderColor: theme.colors.carbs + "44" },
-                      ]}
-                      placeholder="0"
-                      placeholderTextColor={theme.colors.textMuted}
-                      value={newFoodCarbs}
-                      onChangeText={setNewFoodCarbs}
-                      keyboardType="numeric"
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text
-                      style={[styles.editLabel, { color: theme.colors.fat }]}
-                    >
-                      GORDURA
-                    </Text>
-                    <TextInput
-                      style={[
-                        styles.editInput,
-                        { borderColor: theme.colors.fat + "44" },
-                      ]}
-                      placeholder="0"
-                      placeholderTextColor={theme.colors.textMuted}
-                      value={newFoodFat}
-                      onChangeText={setNewFoodFat}
-                      keyboardType="numeric"
-                    />
-                  </View>
-                </View>
-
-                {/* Auto Calorie */}
-                <View
-                  style={[
-                    styles.autoCalRow,
-                    {
-                      marginTop: 20,
-                      borderColor: theme.colors.calories + "44",
-                      borderWidth: 1,
-                    },
-                  ]}
-                >
-                  <FlameKindling
-                    size={18}
-                    color={theme.colors.calories}
-                    strokeWidth={2}
-                  />
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.autoCalLabel}>Calorias calculadas</Text>
-                    <Text
-                      style={{ fontSize: 10, color: theme.colors.textMuted }}
-                    >
-                      Proteína×4 + Carbs×4 + Gordura×9
-                    </Text>
-                  </View>
-                  <Text
                     style={[
-                      styles.autoCalValue,
-                      { color: theme.colors.calories },
+                      styles.editInput,
+                      { borderColor: theme.colors.protein + "44" },
                     ]}
+                    placeholder="0"
+                    placeholderTextColor={theme.colors.textMuted}
+                    value={newFoodProtein}
+                    onChangeText={setNewFoodProtein}
+                    keyboardType="numeric"
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={[styles.editLabel, { color: theme.colors.carbs }]}
                   >
-                    {newFoodAutoCals}
+                    CARBS
+                  </Text>
+                  <TextInput
+                    style={[
+                      styles.editInput,
+                      { borderColor: theme.colors.carbs + "44" },
+                    ]}
+                    placeholder="0"
+                    placeholderTextColor={theme.colors.textMuted}
+                    value={newFoodCarbs}
+                    onChangeText={setNewFoodCarbs}
+                    keyboardType="numeric"
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.editLabel, { color: theme.colors.fat }]}>
+                    GORDURA
+                  </Text>
+                  <TextInput
+                    style={[
+                      styles.editInput,
+                      { borderColor: theme.colors.fat + "44" },
+                    ]}
+                    placeholder="0"
+                    placeholderTextColor={theme.colors.textMuted}
+                    value={newFoodFat}
+                    onChangeText={setNewFoodFat}
+                    keyboardType="numeric"
+                  />
+                </View>
+              </View>
+
+              {/* Auto Calorie */}
+              <View
+                style={[
+                  styles.autoCalRow,
+                  {
+                    marginTop: 20,
+                    borderColor: theme.colors.calories + "44",
+                    borderWidth: 1,
+                  },
+                ]}
+              >
+                <FlameKindling
+                  size={18}
+                  color={theme.colors.calories}
+                  strokeWidth={2}
+                />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.autoCalLabel}>Calorias calculadas</Text>
+                  <Text style={{ fontSize: 10, color: theme.colors.textMuted }}>
+                    Proteína×4 + Carbs×4 + Gordura×9
                   </Text>
                 </View>
-                <View style={{ height: 100 }} />
-              </ScrollView>
+                <Text
+                  style={[
+                    styles.autoCalValue,
+                    { color: theme.colors.calories },
+                  ]}
+                >
+                  {newFoodAutoCals}
+                </Text>
+              </View>
+              <View style={{ height: 100 }} />
+            </ScrollView>
           </View>
         </View>
       </Modal>
@@ -1612,7 +1674,6 @@ function EditFoodModal({ food, onClose, onSave }: EditFoodModalProps) {
   const { theme } = useTheme();
   const styles = getStyles(theme);
   const { showAlert } = useMacros();
-  const keyboardHeight = useKeyboardOffset();
   const [name, setName] = useState("");
   const [protein, setProtein] = useState("");
   const [carbs, setCarbs] = useState("");
@@ -1649,20 +1710,23 @@ function EditFoodModal({ food, onClose, onSave }: EditFoodModalProps) {
 
   return (
     <Modal visible={!!food} transparent animationType="slide">
-      <View style={styles.modalOverlay}>
+      <KeyboardAvoidingView
+        style={styles.modalOverlay}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        keyboardVerticalOffset={
+          Platform.OS === "ios" ? 0 : -(StatusBar.currentHeight || 24)
+        }
+      >
         <TouchableOpacity
           style={{ flex: 1 }}
           activeOpacity={1}
           onPress={onClose}
         />
         <View
-          style={[
-            styles.modalSheet,
-            { paddingBottom: 24, maxHeight: '90%', marginBottom: keyboardHeight },
-          ]}
+          style={[styles.modalSheet, { paddingBottom: 24, maxHeight: "90%" }]}
         >
           <View style={styles.modalHandle} />
-          <ScrollView 
+          <ScrollView
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
@@ -1745,7 +1809,7 @@ function EditFoodModal({ food, onClose, onSave }: EditFoodModalProps) {
             </View>
           </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -1755,576 +1819,576 @@ function EditFoodModal({ food, onClose, onSave }: EditFoodModalProps) {
 // ─────────────────────────────────────────────
 function getStyles(theme: any) {
   return StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
+    container: {
+      flex: 1,
+      backgroundColor: theme.colors.background,
+    },
 
-  // ── Main Tabs ──
-  mainTabRow: {
-    flexDirection: "row",
-    marginHorizontal: theme.spacing.m,
-    marginTop: theme.spacing.s,
-    marginBottom: theme.spacing.m,
-    backgroundColor: theme.colors.surface,
-    borderRadius: 14,
-    padding: 6,
-    borderWidth: 1,
-    borderColor: theme.colors.borderLight,
-  },
-  mainTab: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 10,
-    borderRadius: theme.borderRadius.s,
-    gap: 6,
-  },
-  mainTabActive: {
-    backgroundColor: theme.colors.primary,
-    shadowColor: theme.colors.primary,
-    shadowOpacity: 0.6,
-    shadowRadius: 10,
-    elevation: 8,
-  },
-  mainTabText: {
-    fontSize: theme.fontSize.s,
-    fontWeight: "700",
-    color: theme.colors.textMuted,
-  },
-  mainTabTextActive: {
-    color: "#fff",
-  },
+    // ── Main Tabs ──
+    mainTabRow: {
+      flexDirection: "row",
+      marginHorizontal: theme.spacing.m,
+      marginTop: theme.spacing.s,
+      marginBottom: theme.spacing.m,
+      backgroundColor: theme.colors.surface,
+      borderRadius: 14,
+      padding: 6,
+      borderWidth: 1,
+      borderColor: theme.colors.borderLight,
+    },
+    mainTab: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      paddingVertical: 10,
+      borderRadius: theme.borderRadius.s,
+      gap: 6,
+    },
+    mainTabActive: {
+      backgroundColor: theme.colors.primary,
+      shadowColor: theme.colors.primary,
+      shadowOpacity: 0.6,
+      shadowRadius: 10,
+      elevation: 8,
+    },
+    mainTabText: {
+      fontSize: theme.fontSize.s,
+      fontWeight: "700",
+      color: theme.colors.textMuted,
+    },
+    mainTabTextActive: {
+      color: "#fff",
+    },
 
-  // ── Search ──
-  searchBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: theme.colors.surface,
-    marginHorizontal: theme.spacing.m,
-    marginBottom: theme.spacing.s,
-    borderRadius: theme.borderRadius.m,
-    paddingHorizontal: theme.spacing.m,
-    borderWidth: 1,
-    borderColor: theme.colors.borderLight,
-    height: 48,
-    gap: 8,
-  },
-  searchInput: {
-    flex: 1,
-    color: theme.colors.text,
-    fontSize: theme.fontSize.m,
-  },
+    // ── Search ──
+    searchBar: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: theme.colors.surface,
+      marginHorizontal: theme.spacing.m,
+      marginBottom: theme.spacing.s,
+      borderRadius: theme.borderRadius.m,
+      paddingHorizontal: theme.spacing.m,
+      borderWidth: 1,
+      borderColor: theme.colors.borderLight,
+      height: 48,
+      gap: 8,
+    },
+    searchInput: {
+      flex: 1,
+      color: theme.colors.text,
+      fontSize: theme.fontSize.m,
+    },
 
-  // ── List ──
-  listSection: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: theme.colors.textMuted,
-    letterSpacing: 1.2,
-    paddingHorizontal: theme.spacing.s,
-    marginBottom: 12,
-    marginTop: 16,
-    textTransform: "uppercase",
-  },
-  listContent: {
-    paddingHorizontal: theme.spacing.m,
-    paddingBottom: 60,
-  },
+    // ── List ──
+    listSection: {
+      fontSize: 11,
+      fontWeight: "800",
+      color: theme.colors.textMuted,
+      letterSpacing: 1.2,
+      paddingHorizontal: theme.spacing.s,
+      marginBottom: 12,
+      marginTop: 16,
+      textTransform: "uppercase",
+    },
+    listContent: {
+      paddingHorizontal: theme.spacing.m,
+      paddingBottom: 60,
+    },
 
-  // ── Food Card ──
-  foodCard: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.borderRadius.m,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: theme.colors.borderLight,
-    overflow: "hidden",
-  },
-  foodCardContent: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: theme.spacing.m,
-    gap: 10,
-  },
-  foodIconBg: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: theme.colors.primary + "22",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  mealIconBg: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: theme.colors.secondary + "22",
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 10,
-  },
-  foodName: {
-    fontSize: theme.fontSize.m,
-    fontWeight: "600",
-    color: theme.colors.text,
-  },
-  foodSub: {
-    fontSize: theme.fontSize.xs,
-    color: theme.colors.textMuted,
-    marginTop: 2,
-    marginBottom: 6,
-  },
-  macroBadgeRow: { flexDirection: "row" },
-  foodActions: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  iconBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 8,
-    backgroundColor: theme.colors.surfaceSelected,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  quickAddBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: theme.colors.primary + "22",
-    borderWidth: 1,
-    borderColor: theme.colors.primary + "44",
-    alignItems: "center",
-    justifyContent: "center",
-  },
+    // ── Food Card ──
+    foodCard: {
+      backgroundColor: theme.colors.surface,
+      borderRadius: theme.borderRadius.m,
+      marginBottom: 10,
+      borderWidth: 1,
+      borderColor: theme.colors.borderLight,
+      overflow: "hidden",
+    },
+    foodCardContent: {
+      flexDirection: "row",
+      alignItems: "center",
+      padding: theme.spacing.m,
+      gap: 10,
+    },
+    foodIconBg: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      backgroundColor: theme.colors.primary + "22",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    mealIconBg: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      backgroundColor: theme.colors.secondary + "22",
+      alignItems: "center",
+      justifyContent: "center",
+      marginRight: 10,
+    },
+    foodName: {
+      fontSize: theme.fontSize.m,
+      fontWeight: "600",
+      color: theme.colors.text,
+    },
+    foodSub: {
+      fontSize: theme.fontSize.xs,
+      color: theme.colors.textMuted,
+      marginTop: 2,
+      marginBottom: 6,
+    },
+    macroBadgeRow: { flexDirection: "row" },
+    foodActions: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+    },
+    iconBtn: {
+      width: 30,
+      height: 30,
+      borderRadius: 8,
+      backgroundColor: theme.colors.surfaceSelected,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    quickAddBtn: {
+      width: 38,
+      height: 38,
+      borderRadius: 12,
+      backgroundColor: theme.colors.primary + "22",
+      borderWidth: 1,
+      borderColor: theme.colors.primary + "44",
+      alignItems: "center",
+      justifyContent: "center",
+    },
 
-  // ── Meal Card ──
-  mealCard: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.borderRadius.m,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: theme.colors.borderLight,
-    overflow: "hidden",
-  },
-  mealCardHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: theme.spacing.m,
-  },
-  mealIngList: {
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.borderLight,
-    paddingHorizontal: theme.spacing.m,
-    paddingVertical: theme.spacing.s,
-  },
-  mealIngItem: {
-    fontSize: theme.fontSize.xs,
-    color: theme.colors.textMuted,
-    marginBottom: 2,
-  },
+    // ── Meal Card ──
+    mealCard: {
+      backgroundColor: theme.colors.surface,
+      borderRadius: theme.borderRadius.m,
+      marginBottom: 10,
+      borderWidth: 1,
+      borderColor: theme.colors.borderLight,
+      overflow: "hidden",
+    },
+    mealCardHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      padding: theme.spacing.m,
+    },
+    mealIngList: {
+      borderTopWidth: 1,
+      borderTopColor: theme.colors.borderLight,
+      paddingHorizontal: theme.spacing.m,
+      paddingVertical: theme.spacing.s,
+    },
+    mealIngItem: {
+      fontSize: theme.fontSize.xs,
+      color: theme.colors.textMuted,
+      marginBottom: 2,
+    },
 
-  // ── Empty State ──
-  emptyState: {
-    paddingTop: 60,
-    alignItems: "center",
-    gap: 10,
-  },
-  emptyTitle: {
-    fontSize: theme.fontSize.l,
-    fontWeight: "700",
-    color: theme.colors.text,
-  },
-  emptySubtitle: {
-    fontSize: theme.fontSize.s,
-    color: theme.colors.textMuted,
-    textAlign: "center",
-    paddingHorizontal: 40,
-  },
+    // ── Empty State ──
+    emptyState: {
+      paddingTop: 60,
+      alignItems: "center",
+      gap: 10,
+    },
+    emptyTitle: {
+      fontSize: theme.fontSize.l,
+      fontWeight: "700",
+      color: theme.colors.text,
+    },
+    emptySubtitle: {
+      fontSize: theme.fontSize.s,
+      color: theme.colors.textMuted,
+      textAlign: "center",
+      paddingHorizontal: 40,
+    },
 
-  // ── Bottom Area ──
-  // ── Header ──
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: theme.spacing.m,
-    paddingTop: theme.spacing.s,
-    marginBottom: theme.spacing.m,
-  },
-  headerTitle: {
-    fontSize: theme.fontSize.xxl,
-    fontWeight: "800",
-    color: theme.colors.text,
-    letterSpacing: -0.5,
-  },
-  headerSub: {
-    fontSize: theme.fontSize.s,
-    color: theme.colors.textSecondary,
-    marginTop: 2,
-  },
-  headerIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: theme.colors.primary + "15",
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: theme.colors.borderLight,
-  },
-  bottomArea: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    paddingHorizontal: theme.spacing.m,
-    backgroundColor: "transparent",
-  },
-  createBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: theme.colors.primary,
-    paddingVertical: 16,
-    borderRadius: 16,
-    gap: 10,
-    shadowColor: theme.colors.primary,
-    shadowOpacity: 0.5,
-    shadowRadius: 15,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 8,
-  },
-  createBtnText: {
-    color: "#fff",
-    fontSize: theme.fontSize.m,
-    fontWeight: "700",
-  },
+    // ── Bottom Area ──
+    // ── Header ──
+    header: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      paddingHorizontal: theme.spacing.m,
+      paddingTop: theme.spacing.s,
+      marginBottom: theme.spacing.m,
+    },
+    headerTitle: {
+      fontSize: theme.fontSize.xxl,
+      fontWeight: "800",
+      color: theme.colors.text,
+      letterSpacing: -0.5,
+    },
+    headerSub: {
+      fontSize: theme.fontSize.s,
+      color: theme.colors.textSecondary,
+      marginTop: 2,
+    },
+    headerIcon: {
+      width: 44,
+      height: 44,
+      borderRadius: 14,
+      backgroundColor: theme.colors.primary + "15",
+      alignItems: "center",
+      justifyContent: "center",
+      borderWidth: 1,
+      borderColor: theme.colors.borderLight,
+    },
+    bottomArea: {
+      position: "absolute",
+      bottom: 0,
+      left: 0,
+      right: 0,
+      paddingHorizontal: theme.spacing.m,
+      backgroundColor: "transparent",
+    },
+    createBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: theme.colors.primary,
+      paddingVertical: 16,
+      borderRadius: 16,
+      gap: 10,
+      shadowColor: theme.colors.primary,
+      shadowOpacity: 0.5,
+      shadowRadius: 15,
+      shadowOffset: { width: 0, height: 10 },
+      elevation: 8,
+    },
+    createBtnText: {
+      color: "#fff",
+      fontSize: theme.fontSize.m,
+      fontWeight: "700",
+    },
 
-  // ── Modal ──
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.75)",
-    justifyContent: "flex-end",
-  },
-  modalSheet: {
-    backgroundColor: theme.colors.surface,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    padding: theme.spacing.l,
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.borderLight,
-  },
-  modalHandle: {
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: theme.colors.borderLight,
-    alignSelf: "center",
-    marginBottom: theme.spacing.m,
-  },
-  modalTitle: {
-    fontSize: theme.fontSize.l,
-    fontWeight: "800",
-    color: theme.colors.text,
-    textAlign: "center",
-    marginBottom: 4,
-  },
-  modalSubtitle: {
-    fontSize: theme.fontSize.s,
-    color: theme.colors.textMuted,
-    textAlign: "center",
-    marginBottom: theme.spacing.l,
-  },
-  gramRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: theme.spacing.m,
-    gap: 12,
-  },
-  gramInput: {
-    backgroundColor: theme.colors.surfaceSelected,
-    color: theme.colors.text,
-    fontSize: 28,
-    fontWeight: "800",
-    padding: theme.spacing.m,
-    borderRadius: theme.borderRadius.m,
-    width: 100,
-    textAlign: "center",
-    borderWidth: 2,
-    borderColor: theme.colors.primary,
-  },
-  gramUnit: {
-    color: theme.colors.textSecondary,
-    fontSize: theme.fontSize.l,
-  },
-  previewRow: {
-    flexDirection: "row",
-    justifyContent: "space-around",
-    backgroundColor: theme.colors.surfaceSelected,
-    borderRadius: theme.borderRadius.m,
-    padding: theme.spacing.m,
-    marginBottom: theme.spacing.l,
-  },
-  previewItem: { alignItems: "center" },
-  previewValue: { fontSize: theme.fontSize.l, fontWeight: "800" },
-  previewUnit: { fontSize: 10, color: theme.colors.textMuted, marginTop: -2 },
-  previewLabel: {
-    fontSize: 10,
-    color: theme.colors.textSecondary,
-    marginTop: 4,
-  },
-  modalActions: {
-    flexDirection: "row",
-    gap: 10,
-  },
-  cancelBtn: {
-    flex: 1,
-    padding: theme.spacing.m,
-    alignItems: "center",
-    backgroundColor: theme.colors.surfaceSelected,
-    borderRadius: theme.borderRadius.m,
-  },
-  cancelTxt: {
-    color: theme.colors.textSecondary,
-    fontSize: theme.fontSize.m,
-    fontWeight: "600",
-  },
-  confirmBtn: {
-    flex: 2,
-    flexDirection: "row",
-    padding: theme.spacing.m,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: theme.colors.primary,
-    borderRadius: theme.borderRadius.m,
-    shadowColor: theme.colors.primary,
-    shadowOpacity: 0.4,
-    shadowRadius: 8,
-    elevation: 4,
-    gap: 6,
-  },
-  confirmTxt: {
-    color: "#fff",
-    fontSize: theme.fontSize.m,
-    fontWeight: "700",
-  },
+    // ── Modal ──
+    modalOverlay: {
+      flex: 1,
+      backgroundColor: "rgba(0,0,0,0.75)",
+      justifyContent: "flex-end",
+    },
+    modalSheet: {
+      backgroundColor: theme.colors.surface,
+      borderTopLeftRadius: 28,
+      borderTopRightRadius: 28,
+      padding: theme.spacing.l,
+      borderTopWidth: 1,
+      borderTopColor: theme.colors.borderLight,
+    },
+    modalHandle: {
+      width: 40,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: theme.colors.borderLight,
+      alignSelf: "center",
+      marginBottom: theme.spacing.m,
+    },
+    modalTitle: {
+      fontSize: theme.fontSize.l,
+      fontWeight: "800",
+      color: theme.colors.text,
+      textAlign: "center",
+      marginBottom: 4,
+    },
+    modalSubtitle: {
+      fontSize: theme.fontSize.s,
+      color: theme.colors.textMuted,
+      textAlign: "center",
+      marginBottom: theme.spacing.l,
+    },
+    gramRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: theme.spacing.m,
+      gap: 12,
+    },
+    gramInput: {
+      backgroundColor: theme.colors.surfaceSelected,
+      color: theme.colors.text,
+      fontSize: 28,
+      fontWeight: "800",
+      padding: theme.spacing.m,
+      borderRadius: theme.borderRadius.m,
+      width: 100,
+      textAlign: "center",
+      borderWidth: 2,
+      borderColor: theme.colors.primary,
+    },
+    gramUnit: {
+      color: theme.colors.textSecondary,
+      fontSize: theme.fontSize.l,
+    },
+    previewRow: {
+      flexDirection: "row",
+      justifyContent: "space-around",
+      backgroundColor: theme.colors.surfaceSelected,
+      borderRadius: theme.borderRadius.m,
+      padding: theme.spacing.m,
+      marginBottom: theme.spacing.l,
+    },
+    previewItem: { alignItems: "center" },
+    previewValue: { fontSize: theme.fontSize.l, fontWeight: "800" },
+    previewUnit: { fontSize: 10, color: theme.colors.textMuted, marginTop: -2 },
+    previewLabel: {
+      fontSize: 10,
+      color: theme.colors.textSecondary,
+      marginTop: 4,
+    },
+    modalActions: {
+      flexDirection: "row",
+      gap: 10,
+    },
+    cancelBtn: {
+      flex: 1,
+      padding: theme.spacing.m,
+      alignItems: "center",
+      backgroundColor: theme.colors.surfaceSelected,
+      borderRadius: theme.borderRadius.m,
+    },
+    cancelTxt: {
+      color: theme.colors.textSecondary,
+      fontSize: theme.fontSize.m,
+      fontWeight: "600",
+    },
+    confirmBtn: {
+      flex: 2,
+      flexDirection: "row",
+      padding: theme.spacing.m,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: theme.colors.primary,
+      borderRadius: theme.borderRadius.m,
+      shadowColor: theme.colors.primary,
+      shadowOpacity: 0.4,
+      shadowRadius: 8,
+      elevation: 4,
+      gap: 6,
+    },
+    confirmTxt: {
+      color: "#fff",
+      fontSize: theme.fontSize.m,
+      fontWeight: "700",
+    },
 
-  // ── Edit Food Modal ──
-  editFieldRow: {
-    marginBottom: theme.spacing.m,
-  },
-  editLabel: {
-    fontSize: 10,
-    fontWeight: "700",
-    color: theme.colors.textMuted,
-    letterSpacing: 1.2,
-    marginBottom: 6,
-  },
-  editInput: {
-    backgroundColor: theme.colors.surfaceSelected,
-    color: theme.colors.text,
-    fontSize: theme.fontSize.m,
-    borderRadius: theme.borderRadius.m,
-    paddingHorizontal: theme.spacing.m,
-    paddingVertical: 12,
-    borderWidth: 1.5,
-    borderColor: theme.colors.borderLight,
-  },
-  editMacroGrid: {
-    flexDirection: "row",
-    gap: 8,
-    marginBottom: theme.spacing.m,
-  },
-  autoCalRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: theme.colors.surfaceSelected,
-    borderRadius: theme.borderRadius.m,
-    padding: theme.spacing.m,
-    marginBottom: theme.spacing.l,
-  },
-  autoCalLabel: {
-    flex: 1,
-    fontSize: theme.fontSize.s,
-    color: theme.colors.textSecondary,
-  },
-  autoCalValue: {
-    fontSize: theme.fontSize.l,
-    fontWeight: "800",
-  },
+    // ── Edit Food Modal ──
+    editFieldRow: {
+      marginBottom: theme.spacing.m,
+    },
+    editLabel: {
+      fontSize: 10,
+      fontWeight: "700",
+      color: theme.colors.textMuted,
+      letterSpacing: 1.2,
+      marginBottom: 6,
+    },
+    editInput: {
+      backgroundColor: theme.colors.surfaceSelected,
+      color: theme.colors.text,
+      fontSize: theme.fontSize.m,
+      borderRadius: theme.borderRadius.m,
+      paddingHorizontal: theme.spacing.m,
+      paddingVertical: 12,
+      borderWidth: 1.5,
+      borderColor: theme.colors.borderLight,
+    },
+    editMacroGrid: {
+      flexDirection: "row",
+      gap: 8,
+      marginBottom: theme.spacing.m,
+    },
+    autoCalRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      backgroundColor: theme.colors.surfaceSelected,
+      borderRadius: theme.borderRadius.m,
+      padding: theme.spacing.m,
+      marginBottom: theme.spacing.l,
+    },
+    autoCalLabel: {
+      flex: 1,
+      fontSize: theme.fontSize.s,
+      color: theme.colors.textSecondary,
+    },
+    autoCalValue: {
+      fontSize: theme.fontSize.l,
+      fontWeight: "800",
+    },
 
-  // ── Meal Builder ──
-  mealBuilderOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.75)",
-  },
-  mealBuilderSheet: {
-    flex: 1,
-    marginTop: 60,
-    backgroundColor: theme.colors.background,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    overflow: "hidden",
-  },
-  mealBuilderHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: theme.spacing.m,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderLight,
-  },
-  closeBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: theme.colors.surface,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  mealBuilderTitle: {
-    flex: 1,
-    textAlign: "center",
-    fontSize: theme.fontSize.l,
-    fontWeight: "800",
-    color: theme.colors.text,
-  },
-  saveMealBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: theme.colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: theme.colors.primary,
-    shadowOpacity: 0.5,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  mealNameRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: theme.colors.surface,
-    marginHorizontal: theme.spacing.m,
-    marginVertical: theme.spacing.m,
-    borderRadius: theme.borderRadius.m,
-    paddingHorizontal: theme.spacing.m,
-    borderWidth: 1,
-    borderColor: theme.colors.borderLight,
-    height: 50,
-    gap: 10,
-  },
-  mealNameInput: {
-    flex: 1,
-    color: theme.colors.text,
-    fontSize: theme.fontSize.m,
-    fontWeight: "600",
-  },
-  mealTotalsRow: {
-    flexDirection: "row",
-    justifyContent: "space-around",
-    backgroundColor: theme.colors.surface,
-    marginHorizontal: theme.spacing.m,
-    marginBottom: theme.spacing.m,
-    borderRadius: theme.borderRadius.m,
-    padding: theme.spacing.m,
-    borderWidth: 1,
-    borderColor: theme.colors.borderLight,
-  },
-  mealTotalItem: { alignItems: "center" },
-  mealTotalVal: {
-    fontSize: theme.fontSize.xl,
-    fontWeight: "800",
-  },
-  mealTotalLabel: {
-    fontSize: 10,
-    color: theme.colors.textMuted,
-    marginTop: 2,
-  },
-  ingSection: { marginBottom: 4 },
-  ingRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: theme.spacing.m,
-    paddingVertical: theme.spacing.s,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderLight,
-  },
-  ingName: {
-    fontSize: theme.fontSize.m,
-    fontWeight: "600",
-    color: theme.colors.text,
-  },
-  ingSub: {
-    fontSize: theme.fontSize.xs,
-    color: theme.colors.textMuted,
-    marginTop: 2,
-  },
-  ingRemoveBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: theme.colors.error + "22",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  mealSelectorGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    marginTop: 8,
-    marginBottom: 16,
-  },
-  mealChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: theme.borderRadius.m,
-    borderWidth: 1,
-    borderColor: theme.colors.surfaceBorder,
-    backgroundColor: theme.colors.surfaceElevated,
-    minWidth: "45%",
-    alignItems: "center",
-  },
-  mealChipText: {
-    color: theme.colors.textMuted,
-    fontSize: theme.fontSize.s,
-    fontWeight: "600",
-  },
-  categoriesWrapper: {
-    marginBottom: theme.spacing.m,
-  },
-  categoriesList: {
-    paddingHorizontal: theme.spacing.m,
-    paddingBottom: 4,
-  },
-  categoryChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: theme.colors.surfaceElevated,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 20,
-    marginRight: 8,
-    borderWidth: 1,
-    borderColor: theme.colors.borderLight,
-  },
-  categoryChipActive: {
-    backgroundColor: theme.colors.primary,
-    borderColor: theme.colors.primary,
-  },
-  categoryLabel: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: theme.colors.textMuted,
-    marginLeft: 6,
-  },
-  categoryLabelActive: {
-    color: "#fff",
-  },
-});
+    // ── Meal Builder ──
+    mealBuilderOverlay: {
+      flex: 1,
+      backgroundColor: "rgba(0,0,0,0.75)",
+    },
+    mealBuilderSheet: {
+      flex: 1,
+      marginTop: 60,
+      backgroundColor: theme.colors.background,
+      borderTopLeftRadius: 28,
+      borderTopRightRadius: 28,
+      overflow: "hidden",
+    },
+    mealBuilderHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      padding: theme.spacing.m,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.colors.borderLight,
+    },
+    closeBtn: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: theme.colors.surface,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    mealBuilderTitle: {
+      flex: 1,
+      textAlign: "center",
+      fontSize: theme.fontSize.l,
+      fontWeight: "800",
+      color: theme.colors.text,
+    },
+    saveMealBtn: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: theme.colors.primary,
+      alignItems: "center",
+      justifyContent: "center",
+      shadowColor: theme.colors.primary,
+      shadowOpacity: 0.5,
+      shadowRadius: 8,
+      elevation: 4,
+    },
+    mealNameRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: theme.colors.surface,
+      marginHorizontal: theme.spacing.m,
+      marginVertical: theme.spacing.m,
+      borderRadius: theme.borderRadius.m,
+      paddingHorizontal: theme.spacing.m,
+      borderWidth: 1,
+      borderColor: theme.colors.borderLight,
+      height: 50,
+      gap: 10,
+    },
+    mealNameInput: {
+      flex: 1,
+      color: theme.colors.text,
+      fontSize: theme.fontSize.m,
+      fontWeight: "600",
+    },
+    mealTotalsRow: {
+      flexDirection: "row",
+      justifyContent: "space-around",
+      backgroundColor: theme.colors.surface,
+      marginHorizontal: theme.spacing.m,
+      marginBottom: theme.spacing.m,
+      borderRadius: theme.borderRadius.m,
+      padding: theme.spacing.m,
+      borderWidth: 1,
+      borderColor: theme.colors.borderLight,
+    },
+    mealTotalItem: { alignItems: "center" },
+    mealTotalVal: {
+      fontSize: theme.fontSize.xl,
+      fontWeight: "800",
+    },
+    mealTotalLabel: {
+      fontSize: 10,
+      color: theme.colors.textMuted,
+      marginTop: 2,
+    },
+    ingSection: { marginBottom: 4 },
+    ingRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      paddingHorizontal: theme.spacing.m,
+      paddingVertical: theme.spacing.s,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.colors.borderLight,
+    },
+    ingName: {
+      fontSize: theme.fontSize.m,
+      fontWeight: "600",
+      color: theme.colors.text,
+    },
+    ingSub: {
+      fontSize: theme.fontSize.xs,
+      color: theme.colors.textMuted,
+      marginTop: 2,
+    },
+    ingRemoveBtn: {
+      width: 30,
+      height: 30,
+      borderRadius: 15,
+      backgroundColor: theme.colors.error + "22",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    mealSelectorGrid: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
+      marginTop: 8,
+      marginBottom: 16,
+    },
+    mealChip: {
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: theme.borderRadius.m,
+      borderWidth: 1,
+      borderColor: theme.colors.surfaceBorder,
+      backgroundColor: theme.colors.surfaceElevated,
+      minWidth: "45%",
+      alignItems: "center",
+    },
+    mealChipText: {
+      color: theme.colors.textMuted,
+      fontSize: theme.fontSize.s,
+      fontWeight: "600",
+    },
+    categoriesWrapper: {
+      marginBottom: theme.spacing.m,
+    },
+    categoriesList: {
+      paddingHorizontal: theme.spacing.m,
+      paddingBottom: 4,
+    },
+    categoryChip: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: theme.colors.surfaceElevated,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 20,
+      marginRight: 8,
+      borderWidth: 1,
+      borderColor: theme.colors.borderLight,
+    },
+    categoryChipActive: {
+      backgroundColor: theme.colors.primary,
+      borderColor: theme.colors.primary,
+    },
+    categoryLabel: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: theme.colors.textMuted,
+      marginLeft: 6,
+    },
+    categoryLabelActive: {
+      color: "#fff",
+    },
+  });
 }
