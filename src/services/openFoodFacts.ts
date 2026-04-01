@@ -5,6 +5,8 @@ interface OFFProduct {
   product_name: string;
   brands?: string;
   image_front_small_url?: string;
+  serving_quantity?: string | number;
+  serving_size?: string;
   nutriments: {
     'energy-kcal_100g'?: number;
     proteins_100g?: number;
@@ -13,16 +15,35 @@ interface OFFProduct {
   };
 }
 
-export const searchOpenFoodFacts = async (query: string): Promise<Food[]> => {
+export const searchOpenFoodFacts = async (query: string, signal?: AbortSignal): Promise<Food[]> => {
   if (!query || query.length < 3) return [];
 
-  // Narrow down search for food, filter for Brazil (preference), limit results for speed
-  const url = `https://br.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(
+  const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(
     query
-  )}&search_simple=1&action=process&json=1&page_size=20&fields=product_name,brands,nutriments,_id,image_front_small_url`;
+  )}&search_simple=1&action=process&json=1&page_size=20&cc=br&lc=pt&fields=product_name,brands,nutriments,_id,image_front_small_url,serving_quantity,serving_size`;
 
   try {
-    const response = await fetch(url);
+    const response = await fetch(url, {
+      signal, // Attach the abort signal
+      headers: {
+        'User-Agent': 'MacrosFTO - Android - 1.0.0',
+        'Accept': 'application/json',
+      }
+    });
+
+    if (!response.ok) {
+      if (response.status !== 404) {
+         console.warn(`Open Food Facts returned status ${response.status} for query "${query}"`);
+      }
+      return [];
+    }
+
+    const contentType = response.headers.get('content-type');
+    if (!contentType || !contentType.includes('application/json')) {
+      console.warn('Open Food Facts returned non-JSON response');
+      return [];
+    }
+
     const data = await response.json();
 
     if (!data.products) return [];
@@ -44,8 +65,14 @@ export const searchOpenFoodFacts = async (query: string): Promise<Food[]> => {
         carbs:    Number((p.nutriments.carbohydrates_100g || 0).toFixed(1)),
         fat:      Number((p.nutriments.fat_100g || 0).toFixed(1)),
         image:    p.image_front_small_url,
+        servingSize: p.serving_quantity ? Number(p.serving_quantity) : undefined,
+        servingUnit: p.serving_size ? p.serving_size.replace(/[0-9.\s]/g, '') || 'g' : 'g',
       }));
-  } catch (error) {
+  } catch (error: any) {
+    if (error.name === 'AbortError') {
+      // Ignore abort errors as they are intentional
+      return [];
+    }
     console.error('Error fetching Open Food Facts:', error);
     return [];
   }

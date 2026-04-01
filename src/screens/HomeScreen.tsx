@@ -313,7 +313,7 @@ export default function HomeScreen() {
                 <View style={styles.foodLeft}>
                   <Text style={styles.foodName}>{food.name}</Text>
                   <Text style={styles.foodDetail}>
-                    {food.amountGrams}g • P:{food.protein}g C:{food.carbs}g G:
+                    {food.amountGrams}{food.servingUnit || "g"} • P:{food.protein}g C:{food.carbs}g G:
                     {food.fat}g
                   </Text>
                 </View>
@@ -361,9 +361,9 @@ export default function HomeScreen() {
           calories: Math.round(
             (editState.food.calories * baseMult * amt) / 100,
           ),
-          protein: Math.round((editState.food.protein * baseMult * amt) / 100),
-          carbs: Math.round((editState.food.carbs * baseMult * amt) / 100),
-          fat: Math.round((editState.food.fat * baseMult * amt) / 100),
+          protein: Number(((editState.food.protein * baseMult * amt) / 100).toFixed(1)),
+          carbs: Number(((editState.food.carbs * baseMult * amt) / 100).toFixed(1)),
+          fat: Number(((editState.food.fat * baseMult * amt) / 100).toFixed(1)),
         };
       })()
     : null;
@@ -737,10 +737,10 @@ export default function HomeScreen() {
                       prev ? { ...prev, amount: v } : null,
                     )
                   }
-                  maxLength={4}
+                  maxLength={6}
                   autoFocus
                 />
-                <Text style={styles.gramUnit}>gramas</Text>
+                <Text style={styles.gramUnit}>{editState?.food.servingUnit || "gramas"}</Text>
               </View>
 
               {editPreview && (

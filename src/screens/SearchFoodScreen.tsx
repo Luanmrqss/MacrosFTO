@@ -182,6 +182,8 @@ export default function SearchFoodScreen({
   const [newFoodCarbs, setNewFoodCarbs] = useState("");
   const [newFoodFat, setNewFoodFat] = useState("");
   const [newFoodNameFocused, setNewFoodNameFocused] = useState(false);
+  const [newFoodBaseAmount, setNewFoodBaseAmount] = useState("100");
+  const [newFoodBaseUnit, setNewFoodBaseUnit] = useState("g");
 
   const [apiResults, setApiResults] = useState<Food[]>([]);
   const [isSearchingApi, setIsSearchingApi] = useState(false);
@@ -195,31 +197,40 @@ export default function SearchFoodScreen({
   }, [route?.params?.preSelectedFood]);
 
   useEffect(() => {
+    const controller = new AbortController();
     const delayDebounceFn = setTimeout(async () => {
       if (query.trim().length >= 3) {
         setIsSearchingApi(true);
-        const results = await searchOpenFoodFacts(query);
+        const results = await searchOpenFoodFacts(query, controller.signal);
         setApiResults(results);
         setIsSearchingApi(false);
       } else {
         setApiResults([]);
       }
     }, 500);
-    return () => clearTimeout(delayDebounceFn);
+    return () => {
+      clearTimeout(delayDebounceFn);
+      controller.abort();
+    };
   }, [query]);
 
   useEffect(() => {
+    const controller = new AbortController();
     const delayDebounceFn = setTimeout(async () => {
       if (ingFoodSearch.trim().length >= 3) {
         setIsSearchingIngApi(true);
-        const results = await searchOpenFoodFacts(ingFoodSearch);
+        const results = await searchOpenFoodFacts(ingFoodSearch, controller.signal);
         setIngApiResults(results);
         setIsSearchingIngApi(false);
       } else {
         setIngApiResults([]);
       }
     }, 500);
-    return () => clearTimeout(delayDebounceFn);
+
+    return () => {
+      clearTimeout(delayDebounceFn);
+      controller.abort();
+    };
   }, [ingFoodSearch]);
 
   const filteredFoods = [
@@ -237,7 +248,7 @@ export default function SearchFoodScreen({
   // ─────────────────── Food Tab ───────────────────
   const openAddFood = (food: Food) => {
     setSelectedFood(food);
-    setGramAmount("100");
+    setGramAmount(food.servingSize ? String(food.servingSize) : "100");
   };
 
   const confirmAddFood = () => {
@@ -287,15 +298,17 @@ export default function SearchFoodScreen({
   const preview = selectedFood
     ? {
         calories: Math.round(
-          (selectedFood.calories * (parseInt(gramAmount) || 0)) / 100,
+          (selectedFood.calories * (parseFloat(gramAmount) || 0)) / 100,
         ),
-        protein: Math.round(
-          (selectedFood.protein * (parseInt(gramAmount) || 0)) / 100,
+        protein: Number(
+          ((selectedFood.protein * (parseFloat(gramAmount) || 0)) / 100).toFixed(1),
         ),
-        carbs: Math.round(
-          (selectedFood.carbs * (parseInt(gramAmount) || 0)) / 100,
+        carbs: Number(
+          ((selectedFood.carbs * (parseFloat(gramAmount) || 0)) / 100).toFixed(1),
         ),
-        fat: Math.round((selectedFood.fat * (parseInt(gramAmount) || 0)) / 100),
+        fat: Number(
+          ((selectedFood.fat * (parseFloat(gramAmount) || 0)) / 100).toFixed(1),
+        ),
       }
     : null;
 
@@ -305,6 +318,8 @@ export default function SearchFoodScreen({
     setNewFoodProtein("");
     setNewFoodCarbs("");
     setNewFoodFat("");
+    setNewFoodBaseAmount("100");
+    setNewFoodBaseUnit("g");
     setFoodCreatorOpen(true);
   };
 
@@ -318,16 +333,19 @@ export default function SearchFoodScreen({
       return;
     }
     const protein = parseFloat(newFoodProtein) || 0;
-    const carbs = parseFloat(newFoodCarbs) || 0;
-    const fat = parseFloat(newFoodFat) || 0;
-    const calories = calcFromMacros(protein, carbs, fat);
+    const carbs   = parseFloat(newFoodCarbs)   || 0;
+    const fat     = parseFloat(newFoodFat)     || 0;
+    const amount  = parseFloat(newFoodBaseAmount) || 100;
+    const ratio   = 100 / amount;
 
     await addCustomFood({
       name: newFoodName.trim(),
-      protein,
-      carbs,
-      fat,
-      calories,
+      protein: Number((protein * ratio).toFixed(1)),
+      carbs:   Number((carbs * ratio).toFixed(1)),
+      fat:     Number((fat * ratio).toFixed(1)),
+      calories: Math.round(calcFromMacros(protein, carbs, fat) * ratio),
+      servingSize: amount,
+      servingUnit: newFoodBaseUnit,
     });
 
     setFoodCreatorOpen(false);
@@ -419,7 +437,7 @@ export default function SearchFoodScreen({
 
   const openAddIngredient = (food: Food) => {
     setAddingIngredient(food);
-    setIngGrams("100");
+    setIngGrams(food.servingSize ? String(food.servingSize) : "100");
   };
 
   const confirmAddIngredient = () => {
@@ -494,19 +512,33 @@ export default function SearchFoodScreen({
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.foodName}>{item.name}</Text>
-            <Text style={styles.foodSub}>100g • {item.calories} kcal</Text>
+            <Text style={styles.foodSub}>
+              {item.servingSize || 100}
+              {item.servingUnit || "g"} •{" "}
+              {Math.round((item.calories * (item.servingSize || 100)) / 100)} kcal
+            </Text>
             <View style={styles.macroBadgeRow}>
               <MacroBadge
                 label="P"
-                value={item.protein}
+                value={Number(
+                  ((item.protein * (item.servingSize || 100)) / 100).toFixed(1),
+                )}
                 color={theme.colors.protein}
               />
               <MacroBadge
                 label="C"
-                value={item.carbs}
+                value={Number(
+                  ((item.carbs * (item.servingSize || 100)) / 100).toFixed(1),
+                )}
                 color={theme.colors.carbs}
               />
-              <MacroBadge label="G" value={item.fat} color={theme.colors.fat} />
+              <MacroBadge
+                label="G"
+                value={Number(
+                  ((item.fat * (item.servingSize || 100)) / 100).toFixed(1),
+                )}
+                color={theme.colors.fat}
+              />
             </View>
           </View>
           <View style={styles.foodActions}>
@@ -1018,7 +1050,11 @@ export default function SearchFoodScreen({
                 })}
               </View>
 
-              <Text style={styles.modalSubtitle}>Quantidade em gramas</Text>
+              <Text style={styles.modalSubtitle}>
+                {selectedFood?.servingSize 
+                  ? `Porção padrão: ${selectedFood.servingSize}${selectedFood.servingUnit || 'g'}`
+                  : "Quantidade desejada"}
+              </Text>
               <View style={styles.gramRow}>
                 <TextInput
                   style={styles.gramInput}
@@ -1027,10 +1063,10 @@ export default function SearchFoodScreen({
                   onChangeText={setGramAmount}
                   placeholder="100"
                   placeholderTextColor={theme.colors.textMuted}
-                  maxLength={4}
+                  maxLength={6}
                   autoFocus
                 />
-                <Text style={styles.gramUnit}>gramas</Text>
+                <Text style={styles.gramUnit}>{selectedFood?.servingUnit || "gramas"}</Text>
               </View>
 
               {preview && (
@@ -1334,22 +1370,42 @@ export default function SearchFoodScreen({
                       <View style={{ flex: 1 }}>
                         <Text style={styles.foodName}>{food.name}</Text>
                         <Text style={styles.foodSub}>
-                          100g • {food.calories} kcal
+                          {food.servingSize || 100}
+                          {food.servingUnit || "g"} •{" "}
+                          {Math.round(
+                            (food.calories * (food.servingSize || 100)) / 100,
+                          )}{" "}
+                          kcal
                         </Text>
                         <View style={styles.macroBadgeRow}>
                           <MacroBadge
                             label="P"
-                            value={food.protein}
+                            value={Number(
+                              (
+                                (food.protein * (food.servingSize || 100)) /
+                                100
+                              ).toFixed(1),
+                            )}
                             color={theme.colors.protein}
                           />
                           <MacroBadge
                             label="C"
-                            value={food.carbs}
+                            value={Number(
+                              (
+                                (food.carbs * (food.servingSize || 100)) /
+                                100
+                              ).toFixed(1),
+                            )}
                             color={theme.colors.carbs}
                           />
                           <MacroBadge
                             label="G"
-                            value={food.fat}
+                            value={Number(
+                              (
+                                (food.fat * (food.servingSize || 100)) /
+                                100
+                              ).toFixed(1),
+                            )}
                             color={theme.colors.fat}
                           />
                         </View>
@@ -1391,17 +1447,21 @@ export default function SearchFoodScreen({
           <Animated.View style={[styles.modalSheet, { marginBottom: keyboardPadding }]}>
             <View style={styles.modalHandle} />
             <Text style={styles.modalTitle}>{addingIngredient?.name}</Text>
-            <Text style={styles.modalSubtitle}>Quantidade em gramas</Text>
+            <Text style={styles.modalSubtitle}>
+              {addingIngredient?.servingSize 
+                ? `Porção padrão: ${addingIngredient.servingSize}${addingIngredient.servingUnit || 'g'}`
+                : "Quantidade desejada"}
+            </Text>
             <View style={styles.gramRow}>
               <TextInput
                 style={styles.gramInput}
                 keyboardType="numeric"
                 value={ingGrams}
                 onChangeText={setIngGrams}
-                maxLength={4}
+                maxLength={6}
                 autoFocus
               />
-              <Text style={styles.gramUnit}>gramas</Text>
+              <Text style={styles.gramUnit}>{addingIngredient?.servingUnit || "gramas"}</Text>
             </View>
             {addingIngredient && (
               <View style={styles.previewRow}>
@@ -1526,26 +1586,55 @@ export default function SearchFoodScreen({
                 </Text>
               </View>
 
-              {/* Name */}
-              <Text style={styles.listSection}>NOME DO ALIMENTO</Text>
-              <View
-                style={[
-                  styles.mealNameRow,
-                  { marginHorizontal: 0, marginTop: 0 },
-                  newFoodNameFocused && { borderColor: theme.colors.primary },
-                ]}
-              >
-                <Tag size={16} color={theme.colors.textMuted} strokeWidth={2} />
+            {/* Name */}
+            <Text style={styles.listSection}>NOME DO ALIMENTO</Text>
+            <View
+              style={[
+                styles.mealNameRow,
+                { marginHorizontal: 0, marginTop: 0 },
+                newFoodNameFocused && { borderColor: theme.colors.primary },
+              ]}
+            >
+              <Tag size={16} color={theme.colors.textMuted} strokeWidth={2} />
+              <TextInput
+                style={styles.mealNameInput}
+                placeholder="Ex: Frango Grelhado"
+                placeholderTextColor={theme.colors.textMuted}
+                value={newFoodName}
+                onChangeText={setNewFoodName}
+              />
+            </View>
+
+            {/* Base Portion for New Food */}
+            <Text style={styles.listSection}>PORÇÃO REFERENTE</Text>
+            <View style={{ flexDirection: "row", gap: 10, marginBottom: 16 }}>
+              <View style={[styles.editInput, { flex: 1, height: 48, justifyContent: 'center' }]}>
                 <TextInput
-                  style={styles.mealNameInput}
-                  placeholder="Ex: Frango Grelhado"
+                  placeholder="100"
                   placeholderTextColor={theme.colors.textMuted}
-                  value={newFoodName}
-                  onChangeText={setNewFoodName}
-                  onFocus={() => setNewFoodNameFocused(true)}
-                  onBlur={() => setNewFoodNameFocused(false)}
+                  value={newFoodBaseAmount}
+                  onChangeText={setNewFoodBaseAmount}
+                  keyboardType="numeric"
+                  style={{ color: theme.colors.text, fontSize: 14, fontWeight: '700' }}
                 />
               </View>
+              <View style={{ flexDirection: 'row', backgroundColor: theme.colors.surfaceSelected, borderRadius: 12, padding: 4 }}>
+                {['g', 'ml', 'un'].map(u => (
+                  <TouchableOpacity
+                    key={u}
+                    onPress={() => setNewFoodBaseUnit(u)}
+                    style={{
+                      paddingHorizontal: 12,
+                      justifyContent: 'center',
+                      borderRadius: 8,
+                      backgroundColor: newFoodBaseUnit === u ? theme.colors.primary : 'transparent'
+                    }}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: newFoodBaseUnit === u ? '#fff' : theme.colors.textMuted }}>{u}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
 
               {/* Macros */}
               <Text style={styles.listSection}>MACRONUTRIENTES (100G)</Text>
@@ -1662,6 +1751,8 @@ function EditFoodModal({ food, onClose, onSave }: EditFoodModalProps) {
   const [protein, setProtein] = useState("");
   const [carbs, setCarbs] = useState("");
   const [fat, setFat] = useState("");
+  const [servingSize, setServingSize] = useState("100");
+  const [servingUnit, setServingUnit] = useState("g");
 
   React.useEffect(() => {
     if (food) {
@@ -1669,6 +1760,8 @@ function EditFoodModal({ food, onClose, onSave }: EditFoodModalProps) {
       setProtein(String(food.protein));
       setCarbs(String(food.carbs));
       setFat(String(food.fat));
+      setServingSize(String(food.servingSize || 100));
+      setServingUnit(food.servingUnit || "g");
     }
   }, [food]);
 
@@ -1689,6 +1782,8 @@ function EditFoodModal({ food, onClose, onSave }: EditFoodModalProps) {
       carbs: parseFloat(carbs) || 0,
       fat: parseFloat(fat) || 0,
       calories: autoCalories,
+      servingSize: parseFloat(servingSize) || 100,
+      servingUnit: servingUnit,
     });
   };
 
@@ -1709,7 +1804,35 @@ function EditFoodModal({ food, onClose, onSave }: EditFoodModalProps) {
             keyboardShouldPersistTaps="handled"
           >
             <Text style={styles.modalTitle}>Editar Alimento</Text>
-            <Text style={styles.modalSubtitle}>Valores por 100g</Text>
+            
+            {/* Porção Reference in Edit */}
+            <Text style={styles.listSection}>PORÇÃO REFERENTE</Text>
+            <View style={{ flexDirection: "row", gap: 10, marginBottom: 16 }}>
+              <View style={[styles.editInput, { flex: 1, paddingVertical: 8 }]}>
+                <TextInput
+                  value={servingSize}
+                  onChangeText={setServingSize}
+                  keyboardType="numeric"
+                  style={{ color: theme.colors.text, fontSize: 14, fontWeight: '700' }}
+                />
+              </View>
+              <View style={{ flexDirection: 'row', backgroundColor: theme.colors.surfaceSelected, borderRadius: 12, padding: 4 }}>
+                {['g', 'ml', 'un'].map(u => (
+                  <TouchableOpacity
+                    key={u}
+                    onPress={() => setServingUnit(u)}
+                    style={{
+                      paddingHorizontal: 12,
+                      justifyContent: 'center',
+                      borderRadius: 8,
+                      backgroundColor: servingUnit === u ? theme.colors.primary : 'transparent'
+                    }}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: servingUnit === u ? '#fff' : theme.colors.textMuted }}>{u}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
 
             {/* Name */}
             <View style={styles.editFieldRow}>

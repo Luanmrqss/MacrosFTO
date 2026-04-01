@@ -32,9 +32,10 @@ interface MacroFieldProps {
   onChangeText: (t: string) => void;
   accent: string;
   Icon: React.ComponentType<any>;
+  unit: string;
 }
 
-function MacroField({ label, placeholder, value, onChangeText, accent, Icon }: MacroFieldProps) {
+function MacroField({ label, placeholder, value, onChangeText, accent, Icon, unit }: MacroFieldProps) {
   const { theme } = useTheme();
   const { fieldStyles } = getStyles(theme);
   const [focused, setFocused] = useState(false);
@@ -56,7 +57,7 @@ function MacroField({ label, placeholder, value, onChangeText, accent, Icon }: M
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
           />
-          <Text style={fieldStyles.unit}>g</Text>
+          <Text style={fieldStyles.unit}>{unit || 'g'}</Text>
         </View>
       </View>
     </View>
@@ -75,7 +76,10 @@ export default function AddCustomFoodScreen() {
   const [protein, setProtein] = useState('');
   const [carbs, setCarbs]     = useState('');
   const [fat, setFat]         = useState('');
+  const [baseAmount, setBaseAmount] = useState('100');
+  const [baseUnit, setBaseUnit]     = useState('g');
   const [nameFocused, setNameFocused] = useState(false);
+  const [baseFocused, setBaseFocused] = useState(false);
 
   // Auto-calculate calories from macros
   const autoCalories =
@@ -88,12 +92,23 @@ export default function AddCustomFoodScreen() {
       showAlert('Campo obrigatório', 'Por favor, insira o nome do alimento.', 'warning');
       return;
     }
+
+    const amount = parseFloat(baseAmount) || 100;
+    const ratio = 100 / amount;
+
+    const normalizedProtein = (parseFloat(protein) || 0) * ratio;
+    const normalizedCarbs   = (parseFloat(carbs)   || 0) * ratio;
+    const normalizedFat     = (parseFloat(fat)     || 0) * ratio;
+    const normalizedCals    = autoCalories * ratio;
+
     addCustomFood({
       name:     name.trim(),
-      calories: Math.round(autoCalories),
-      protein:  parseFloat(protein) || 0,
-      carbs:    parseFloat(carbs)   || 0,
-      fat:      parseFloat(fat)     || 0,
+      calories: Math.round(normalizedCals),
+      protein:  Number(normalizedProtein.toFixed(1)),
+      carbs:    Number(normalizedCarbs.toFixed(1)),
+      fat:      Number(normalizedFat.toFixed(1)),
+      servingSize: amount,
+      servingUnit: baseUnit,
     });
     showAlert('✅ Salvo!', `${name.trim()} foi adicionado à sua biblioteca.`, 'success');
     navigation.goBack();
@@ -116,7 +131,9 @@ export default function AddCustomFoodScreen() {
         {/* Info Banner */}
         <View style={styles.infoBanner}>
           <Info size={14} color={theme.colors.secondary} strokeWidth={2} />
-          <Text style={styles.infoBannerText}>Todos os valores são por 100g do alimento</Text>
+          <Text style={styles.infoBannerText}>
+            Insira os valores para a porção do seu alimento.
+          </Text>
         </View>
 
         {/* Name Field */}
@@ -137,6 +154,41 @@ export default function AddCustomFoodScreen() {
           />
         </View>
 
+        {/* Portion Definition */}
+        <Text style={styles.sectionLabel}>PORÇÃO REFERENTE</Text>
+        <View style={styles.portionRow}>
+          <View style={[
+            styles.portionInputBox,
+            baseFocused && { borderColor: theme.colors.primary }
+          ]}>
+            <TextInput
+              style={styles.portionInput}
+              keyboardType="numeric"
+              value={baseAmount}
+              onChangeText={setBaseAmount}
+              onFocus={() => setBaseFocused(true)}
+              onBlur={() => setBaseFocused(false)}
+            />
+          </View>
+          <View style={styles.unitSelector}>
+            {['g', 'ml', 'un'].map(u => (
+              <TouchableOpacity
+                key={u}
+                onPress={() => setBaseUnit(u)}
+                style={[
+                  styles.unitBtn,
+                  baseUnit === u && { backgroundColor: theme.colors.primary }
+                ]}
+              >
+                <Text style={[
+                  styles.unitBtnText,
+                  baseUnit === u && { color: '#fff' }
+                ]}>{u}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+
         {/* Macros */}
         <Text style={styles.sectionLabel}>MACRONUTRIENTES</Text>
         <View style={styles.macroGrid}>
@@ -147,6 +199,7 @@ export default function AddCustomFoodScreen() {
             onChangeText={setProtein}
             accent={theme.colors.protein}
             Icon={Beef}
+            unit={baseUnit}
           />
           <View style={{ width: 10 }} />
           <MacroField
@@ -156,6 +209,7 @@ export default function AddCustomFoodScreen() {
             onChangeText={setCarbs}
             accent={theme.colors.carbs}
             Icon={Wheat}
+            unit={baseUnit}
           />
           <View style={{ width: 10 }} />
           <MacroField
@@ -165,6 +219,7 @@ export default function AddCustomFoodScreen() {
             onChangeText={setFat}
             accent={theme.colors.fat}
             Icon={Droplets}
+            unit={baseUnit}
           />
         </View>
 
@@ -428,6 +483,45 @@ function getStyles(theme: any) {
       color: '#fff',
       fontSize: theme.fontSize.l,
       fontWeight: '800',
+    },
+    portionRow: {
+      flexDirection: 'row',
+      gap: 10,
+      marginBottom: theme.spacing.l,
+    },
+    portionInputBox: {
+      flex: 1,
+      backgroundColor: theme.colors.surface,
+      borderRadius: theme.borderRadius.m,
+      borderWidth: 1.5,
+      borderColor: theme.colors.borderLight,
+      height: 52,
+      justifyContent: 'center',
+      paddingHorizontal: theme.spacing.m,
+    },
+    portionInput: {
+      color: theme.colors.text,
+      fontSize: theme.fontSize.m,
+      fontWeight: '700',
+    },
+    unitSelector: {
+      flexDirection: 'row',
+      backgroundColor: theme.colors.surface,
+      borderRadius: theme.borderRadius.m,
+      padding: 4,
+      borderWidth: 1,
+      borderColor: theme.colors.borderLight,
+    },
+    unitBtn: {
+      paddingHorizontal: 16,
+      justifyContent: 'center',
+      borderRadius: theme.borderRadius.s,
+    },
+    unitBtnText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: theme.colors.textMuted,
+      textTransform: 'uppercase',
     },
   });
 

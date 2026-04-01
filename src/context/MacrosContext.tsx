@@ -1,10 +1,10 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, {
-    createContext,
-    ReactNode,
-    useContext,
-    useEffect,
-    useState,
+  createContext,
+  ReactNode,
+  useContext,
+  useEffect,
+  useState,
 } from "react";
 import CustomAlert, { AlertType } from "../components/CustomAlert";
 import { getLocalDateString } from "../utils/dateUtils";
@@ -12,10 +12,12 @@ import { getLocalDateString } from "../utils/dateUtils";
 export interface Food {
   id?: string;
   name: string;
-  calories: number; // per 100g
-  protein: number; // per 100g
-  carbs: number; // per 100g
-  fat: number; // per 100g
+  calories: number; // always per 100g internally
+  protein: number; // always per 100g internally
+  carbs: number; // always per 100g internally
+  fat: number; // always per 100g internally
+  servingSize?: number; // suggested portion size (UI only)
+  servingUnit?: string; // unit of measure (e.g. "g", "un", "ml")
   image?: string; // optional image URL
 }
 
@@ -216,21 +218,27 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
       } else {
         // Initialize meals with keys from currentMeta
         const initialMeals: Meals = {};
-        Object.keys(currentMeta).forEach(key => {
+        Object.keys(currentMeta).forEach((key) => {
           initialMeals[key] = [];
         });
         setMeals(initialMeals);
       }
 
-      const dailyExercises = await AsyncStorage.getItem(`daily_exercises_${currentDate}`);
+      const dailyExercises = await AsyncStorage.getItem(
+        `daily_exercises_${currentDate}`,
+      );
       if (dailyExercises) {
         setExercises(JSON.parse(dailyExercises));
       } else {
-        const oldExercise = await AsyncStorage.getItem(`daily_exercise_${currentDate}`);
+        const oldExercise = await AsyncStorage.getItem(
+          `daily_exercise_${currentDate}`,
+        );
         if (oldExercise) {
           const parsed = parseInt(oldExercise, 10);
           if (!isNaN(parsed) && parsed > 0) {
-            setExercises([{ id: 'migrated', name: 'Exercício Antigo', calories: parsed }]);
+            setExercises([
+              { id: "migrated", name: "Exercício Antigo", calories: parsed },
+            ]);
           } else {
             setExercises([]);
           }
@@ -239,7 +247,9 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
         }
       }
 
-      const dailyWater = await AsyncStorage.getItem(`daily_water_${currentDate}`);
+      const dailyWater = await AsyncStorage.getItem(
+        `daily_water_${currentDate}`,
+      );
       if (dailyWater) {
         setWaterIntake(parseInt(dailyWater, 10) || 0);
       } else {
@@ -285,7 +295,10 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
   const saveExercises = async (newExercises: ExerciseItem[]) => {
     setExercises(newExercises);
     try {
-      await AsyncStorage.setItem(`daily_exercises_${currentDate}`, JSON.stringify(newExercises));
+      await AsyncStorage.setItem(
+        `daily_exercises_${currentDate}`,
+        JSON.stringify(newExercises),
+      );
     } catch (e) {
       console.error("Failed to save exercises", e);
     }
@@ -297,7 +310,7 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
   };
 
   const removeExercise = (id: string) => {
-    saveExercises(exercises.filter(ex => ex.id !== id));
+    saveExercises(exercises.filter((ex) => ex.id !== id));
   };
 
   const addWater = async (ml: number) => {
@@ -325,11 +338,11 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
       ...food,
       id: Math.random().toString(36).substr(2, 9),
       amountGrams,
-      // Calculate macros for the specific amount
+      // Calculate macros for the specific amount (always based on 100g internal storage)
       calories: Math.round((food.calories * amountGrams) / 100),
-      protein: Math.round((food.protein * amountGrams) / 100),
-      carbs: Math.round((food.carbs * amountGrams) / 100),
-      fat: Math.round((food.fat * amountGrams) / 100),
+      protein: Number(((food.protein * amountGrams) / 100).toFixed(1)),
+      carbs: Number(((food.carbs * amountGrams) / 100).toFixed(1)),
+      fat: Number(((food.fat * amountGrams) / 100).toFixed(1)),
     };
 
     const newMeals = {
@@ -340,7 +353,7 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
   };
 
   const addCustomMealToDaily = (mealKey: MealKey, customMeal: CustomMeal) => {
-    const newFoods: EatenFood[] = customMeal.ingredients.map(ing => ({
+    const newFoods: EatenFood[] = customMeal.ingredients.map((ing) => ({
       id: Math.random().toString(36).substr(2, 9),
       name: ing.foodName,
       amountGrams: ing.amountGrams,
@@ -374,19 +387,15 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
       ...meals,
       [mealKey]: meals[mealKey].map((f) => {
         if (f.id === eatenFoodId) {
-          const baseMult = 100 / f.amountGrams;
-          const cal100 = f.calories * baseMult;
-          const prot100 = f.protein * baseMult;
-          const carb100 = f.carbs * baseMult;
-          const fat100 = f.fat * baseMult;
+          const ratio = newAmountGrams / f.amountGrams;
 
           return {
             ...f,
             amountGrams: newAmountGrams,
-            calories: Math.round((cal100 * newAmountGrams) / 100),
-            protein: Math.round((prot100 * newAmountGrams) / 100),
-            carbs: Math.round((carb100 * newAmountGrams) / 100),
-            fat: Math.round((fat100 * newAmountGrams) / 100),
+            calories: Math.round(f.calories * ratio),
+            protein: Number((f.protein * ratio).toFixed(1)),
+            carbs: Number((f.carbs * ratio).toFixed(1)),
+            fat: Number((f.fat * ratio).toFixed(1)),
           };
         }
         return f;
@@ -443,20 +452,21 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
     try {
       const allKeys = await AsyncStorage.getAllKeys();
       // Filter for all relevant keys used in the app
-      const relevantKeys = allKeys.filter(key => 
-        key === 'user_profile' ||
-        key === 'user_targets' ||
-        key === 'macro_ratios' ||
-        key === 'weight_history' ||
-        key === 'meal_metadata' ||
-        key === 'custom_foods' ||
-        key === 'custom_meals_lib' ||
-        key.startsWith('daily_')
+      const relevantKeys = allKeys.filter(
+        (key) =>
+          key === "user_profile" ||
+          key === "user_targets" ||
+          key === "macro_ratios" ||
+          key === "weight_history" ||
+          key === "meal_metadata" ||
+          key === "custom_foods" ||
+          key === "custom_meals_lib" ||
+          key.startsWith("daily_"),
       );
-      
+
       const pairs = await AsyncStorage.multiGet(relevantKeys);
       const data: Record<string, any> = {};
-      
+
       pairs.forEach(([key, value]) => {
         if (value) {
           try {
@@ -484,24 +494,27 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
     try {
       const data = JSON.parse(json);
       const pairs: [string, string][] = [];
-      
+
       for (const [key, value] of Object.entries(data)) {
-        if (key.startsWith('context_')) continue; // skip temporary context markers
+        if (key.startsWith("context_")) continue; // skip temporary context markers
 
         pairs.push([key, JSON.stringify(value)]);
-        
+
         // Update local state if the key matches a state variable
-        if (key === 'user_targets' || key === 'context_targets') {
+        if (key === "user_targets" || key === "context_targets") {
           setTargetsState(value as Targets);
-        } else if (key === 'custom_foods' || key === 'context_custom_foods') {
+        } else if (key === "custom_foods" || key === "context_custom_foods") {
           setCustomFoods(value as Food[]);
-        } else if (key === 'custom_meals_lib' || key === 'context_custom_meals') {
+        } else if (
+          key === "custom_meals_lib" ||
+          key === "context_custom_meals"
+        ) {
           setCustomMeals(value as CustomMeal[]);
-        } else if (key === 'meal_metadata' || key === 'context_meal_metadata') {
+        } else if (key === "meal_metadata" || key === "context_meal_metadata") {
           setMealMetadata(value as MealMetadata);
         }
       }
-      
+
       if (pairs.length > 0) {
         await AsyncStorage.multiSet(pairs);
       }
@@ -518,10 +531,12 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
         // Try legacy key
         const legacyExKey = `daily_exercise_${currentDate}`;
         if (data[legacyExKey]) {
-           const parsed = parseInt(data[legacyExKey], 10);
-           if (!isNaN(parsed)) {
-             setExercises([{ id: 'migrated', name: 'Exercício Antigo', calories: parsed }]);
-           }
+          const parsed = parseInt(data[legacyExKey], 10);
+          if (!isNaN(parsed)) {
+            setExercises([
+              { id: "migrated", name: "Exercício Antigo", calories: parsed },
+            ]);
+          }
         }
       }
 
@@ -586,14 +601,20 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
           const key = `meal_${Math.random().toString(36).substr(2, 9)}`;
           const newMeta = { ...mealMetadata, [key]: { name, color, icon } };
           setMealMetadata(newMeta);
-          
+
           // Also initialize the meals list for this key if it doesn't exist
           const newMeals = { ...meals, [key]: [] };
           setMeals(newMeals);
-          
+
           try {
-            await AsyncStorage.setItem("meal_metadata", JSON.stringify(newMeta));
-            await AsyncStorage.setItem(`daily_${currentDate}`, JSON.stringify(newMeals));
+            await AsyncStorage.setItem(
+              "meal_metadata",
+              JSON.stringify(newMeta),
+            );
+            await AsyncStorage.setItem(
+              `daily_${currentDate}`,
+              JSON.stringify(newMeals),
+            );
           } catch (e) {
             console.error("Failed to add new meal", e);
           }
@@ -601,13 +622,19 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
         deleteMeal: async (mealKey) => {
           const { [mealKey]: _, ...newMeta } = mealMetadata;
           setMealMetadata(newMeta);
-          
+
           const { [mealKey]: __, ...newMeals } = meals;
           setMeals(newMeals);
-          
+
           try {
-            await AsyncStorage.setItem("meal_metadata", JSON.stringify(newMeta));
-            await AsyncStorage.setItem(`daily_${currentDate}`, JSON.stringify(newMeals));
+            await AsyncStorage.setItem(
+              "meal_metadata",
+              JSON.stringify(newMeta),
+            );
+            await AsyncStorage.setItem(
+              `daily_${currentDate}`,
+              JSON.stringify(newMeals),
+            );
           } catch (e) {
             console.error("Failed to delete meal", e);
           }
@@ -616,7 +643,7 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
         setCurrentDate: (date: string) => {
           setIsLoading(true);
           setCurrentDate(date);
-        }
+        },
       }}
     >
       {children}
