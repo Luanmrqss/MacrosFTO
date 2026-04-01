@@ -7,6 +7,7 @@ import React, {
     useState,
 } from "react";
 import CustomAlert, { AlertType } from "../components/CustomAlert";
+import { getLocalDateString } from "../utils/dateUtils";
 
 export interface Food {
   id?: string;
@@ -168,7 +169,7 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
     DEFAULT_MEAL_METADATA,
   );
   const [isLoading, setIsLoading] = useState(true);
-  const [currentDate, setCurrentDate] = useState(new Date().toISOString().split("T")[0]);
+  const [currentDate, setCurrentDate] = useState(getLocalDateString());
   const [exercises, setExercises] = useState<ExerciseItem[]>([]);
   const [waterIntake, setWaterIntake] = useState(0);
   const exerciseCalories = exercises.reduce((sum, ex) => sum + ex.calories, 0);

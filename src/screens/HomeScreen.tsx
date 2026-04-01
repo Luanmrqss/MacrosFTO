@@ -43,6 +43,7 @@ import { useMacros, EatenFood, MealKey } from "../context/MacrosContext";
 import { useKeyboardOffset } from "../hooks/useKeyboardOffset";
 import { useTheme } from "../context/ThemeContext";
 import { theme as legacyTheme } from "../styles/theme";
+import { getLocalDateString } from "../utils/dateUtils";
 
 const AVAILABLE_ICONS = {
   Sunset,
@@ -161,7 +162,7 @@ export default function HomeScreen() {
   });
   const capitalized = dateStr.charAt(0).toUpperCase() + dateStr.slice(1);
 
-  const isToday = currentDate === new Date().toISOString().split("T")[0];
+  const isToday = currentDate === getLocalDateString();
 
   // Generate last 14 days
   const dateStrip = React.useMemo(() => {
@@ -170,7 +171,7 @@ export default function HomeScreen() {
     for (let i = 13; i >= 0; i--) {
       const d = new Date(today);
       d.setDate(d.getDate() - i);
-      const iso = d.toISOString().split("T")[0];
+      const iso = getLocalDateString(d);
       const dayName = d
         .toLocaleDateString("pt-BR", { weekday: "short" })
         .toUpperCase()

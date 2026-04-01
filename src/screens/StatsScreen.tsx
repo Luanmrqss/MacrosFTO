@@ -32,6 +32,7 @@ import Svg, {
 import { useMacros } from "../context/MacrosContext";
 import { useTheme } from "../context/ThemeContext";
 import { theme as legacyTheme } from "../styles/theme";
+import { getLocalDateString } from "../utils/dateUtils";
 
 const { width } = Dimensions.get("window");
 const CHART_H = 140;
@@ -56,7 +57,7 @@ function subtractDays(date: Date, days: number): Date {
 }
 
 function toKey(date: Date): string {
-  return date.toISOString().split("T")[0];
+  return getLocalDateString(date);
 }
 
 const WEEK_LABELS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];

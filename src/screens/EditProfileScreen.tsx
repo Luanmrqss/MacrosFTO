@@ -25,7 +25,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useMacros } from "../context/MacrosContext";
 import { useTheme } from "../context/ThemeContext";
 import { theme as legacyTheme } from "../styles/theme";
-
+import { getLocalDateString } from "../utils/dateUtils";
 type Sex = "male" | "female";
 type ActivityLevel =
   | "sedentary"
@@ -246,7 +246,7 @@ export default function EditProfileScreen() {
         water: parseInt(waterTarget) || 2500,
       });
 
-      const today = new Date().toISOString().split("T")[0];
+      const today = getLocalDateString();
       const weight = parseFloat(profile.weightKg);
       if (!isNaN(weight)) {
         const historyStr = await AsyncStorage.getItem("weight_history");
