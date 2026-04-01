@@ -31,9 +31,7 @@ import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -866,13 +864,7 @@ export default function SearchFoodScreen({
 
       {/* ── Modal: add meal to daily log (Choose where to add) ── */}
       <Modal visible={!!selectedMealForAdd} transparent animationType="slide">
-        <KeyboardAvoidingView
-          style={styles.modalOverlay}
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-          keyboardVerticalOffset={
-            Platform.OS === "ios" ? 0 : -(StatusBar.currentHeight || 24)
-          }
-        >
+        <View style={styles.modalOverlay}>
           <TouchableOpacity
             style={{ flex: 1 }}
             activeOpacity={1}
@@ -973,18 +965,12 @@ export default function SearchFoodScreen({
               </TouchableOpacity>
             </View>
           </View>
-        </KeyboardAvoidingView>
+        </View>
       </Modal>
 
       {/* ── Modal: add food to daily meal ── */}
       <Modal visible={!!selectedFood} transparent animationType="slide">
-        <KeyboardAvoidingView
-          style={styles.modalOverlay}
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-          keyboardVerticalOffset={
-            Platform.OS === "ios" ? 0 : -(StatusBar.currentHeight || 24)
-          }
-        >
+        <View style={styles.modalOverlay}>
           <TouchableOpacity
             style={{ flex: 1 }}
             activeOpacity={1}
@@ -1100,7 +1086,7 @@ export default function SearchFoodScreen({
               </View>
             </ScrollView>
           </View>
-        </KeyboardAvoidingView>
+        </View>
       </Modal>
 
       {/* ── Modal: edit food in library ── */}
@@ -1393,13 +1379,7 @@ export default function SearchFoodScreen({
 
       {/* ── Modal: gram picker for ingredient ── */}
       <Modal visible={!!addingIngredient} transparent animationType="slide">
-        <KeyboardAvoidingView
-          style={styles.modalOverlay}
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-          keyboardVerticalOffset={
-            Platform.OS === "ios" ? 0 : -(StatusBar.currentHeight || 24)
-          }
-        >
+        <View style={styles.modalOverlay}>
           <TouchableOpacity
             style={{ flex: 1 }}
             activeOpacity={1}
@@ -1480,7 +1460,7 @@ export default function SearchFoodScreen({
               </TouchableOpacity>
             </View>
           </View>
-        </KeyboardAvoidingView>
+        </View>
       </Modal>
 
       {/* ── Modal: Food Creator ── */}
@@ -1710,13 +1690,7 @@ function EditFoodModal({ food, onClose, onSave }: EditFoodModalProps) {
 
   return (
     <Modal visible={!!food} transparent animationType="slide">
-      <KeyboardAvoidingView
-        style={styles.modalOverlay}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        keyboardVerticalOffset={
-          Platform.OS === "ios" ? 0 : -(StatusBar.currentHeight || 24)
-        }
-      >
+      <View style={styles.modalOverlay}>
         <TouchableOpacity
           style={{ flex: 1 }}
           activeOpacity={1}
@@ -1809,7 +1783,7 @@ function EditFoodModal({ food, onClose, onSave }: EditFoodModalProps) {
             </View>
           </ScrollView>
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }
