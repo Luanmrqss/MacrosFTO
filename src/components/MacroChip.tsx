@@ -24,7 +24,7 @@ export default function MacroChip({ label, current, target, color, unit = 'g' }:
       <View style={styles.header}>
         <Text style={styles.label}>{label.toUpperCase()}</Text>
         <Text style={[styles.values, { color: displayColor }]}>
-          {current}<Text style={styles.target}>/{target}{unit}</Text>
+          {Math.ceil(current)}<Text style={styles.target}>/{target}{unit}</Text>
         </Text>
       </View>
       <View style={styles.track}>

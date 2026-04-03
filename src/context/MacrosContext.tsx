@@ -339,10 +339,10 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
       id: Math.random().toString(36).substr(2, 9),
       amountGrams,
       // Calculate macros for the specific amount (always based on 100g internal storage)
-      calories: Math.round((food.calories * amountGrams) / 100),
-      protein: Number(((food.protein * amountGrams) / 100).toFixed(1)),
-      carbs: Number(((food.carbs * amountGrams) / 100).toFixed(1)),
-      fat: Number(((food.fat * amountGrams) / 100).toFixed(1)),
+      calories: Math.ceil((food.calories * amountGrams) / 100),
+      protein:  Math.ceil((food.protein * amountGrams) / 100),
+      carbs:    Math.ceil((food.carbs * amountGrams) / 100),
+      fat:      Math.ceil((food.fat * amountGrams) / 100),
     };
 
     const newMeals = {
@@ -357,10 +357,10 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
       id: Math.random().toString(36).substr(2, 9),
       name: ing.foodName,
       amountGrams: ing.amountGrams,
-      calories: Math.round((ing.caloriesPer100 * ing.amountGrams) / 100),
-      protein: Math.round((ing.proteinPer100 * ing.amountGrams) / 100),
-      carbs: Math.round((ing.carbsPer100 * ing.amountGrams) / 100),
-      fat: Math.round((ing.fatPer100 * ing.amountGrams) / 100),
+      calories: Math.ceil((ing.caloriesPer100 * ing.amountGrams) / 100),
+      protein:  Math.ceil((ing.proteinPer100 * ing.amountGrams) / 100),
+      carbs:    Math.ceil((ing.carbsPer100 * ing.amountGrams) / 100),
+      fat:      Math.ceil((ing.fatPer100 * ing.amountGrams) / 100),
     }));
 
     const newMeals = {
@@ -392,10 +392,10 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
           return {
             ...f,
             amountGrams: newAmountGrams,
-            calories: Math.round(f.calories * ratio),
-            protein: Number((f.protein * ratio).toFixed(1)),
-            carbs: Number((f.carbs * ratio).toFixed(1)),
-            fat: Number((f.fat * ratio).toFixed(1)),
+            calories: Math.ceil(f.calories * ratio),
+            protein:  Math.ceil(f.protein * ratio),
+            carbs:    Math.ceil(f.carbs * ratio),
+            fat:      Math.ceil(f.fat * ratio),
           };
         }
         return f;

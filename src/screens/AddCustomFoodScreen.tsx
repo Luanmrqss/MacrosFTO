@@ -103,10 +103,10 @@ export default function AddCustomFoodScreen() {
 
     addCustomFood({
       name:     name.trim(),
-      calories: Math.round(normalizedCals),
-      protein:  Number(normalizedProtein.toFixed(1)),
-      carbs:    Number(normalizedCarbs.toFixed(1)),
-      fat:      Number(normalizedFat.toFixed(1)),
+      calories: Math.ceil(normalizedCals),
+      protein:  Math.ceil(normalizedProtein),
+      carbs:    Math.ceil(normalizedCarbs),
+      fat:      Math.ceil(normalizedFat),
       servingSize: amount,
       servingUnit: baseUnit,
     });
@@ -234,7 +234,7 @@ export default function AddCustomFoodScreen() {
               <Text style={styles.calorieHint}>Proteína×4 + Carbs×4 + Gordura×9</Text>
             </View>
           </View>
-          <Text style={styles.calorieValue}>{Math.round(autoCalories)}</Text>
+          <Text style={styles.calorieValue}>{Math.ceil(autoCalories)}</Text>
         </View>
 
         {/* Macro breakdown */}

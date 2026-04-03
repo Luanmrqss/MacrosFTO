@@ -313,8 +313,8 @@ export default function HomeScreen() {
                 <View style={styles.foodLeft}>
                   <Text style={styles.foodName}>{food.name}</Text>
                   <Text style={styles.foodDetail}>
-                    {food.amountGrams}{food.servingUnit || "g"} • P:{food.protein}g C:{food.carbs}g G:
-                    {food.fat}g
+                    {food.amountGrams}{food.servingUnit || "g"} • P:{Math.ceil(food.protein)}g C:{Math.ceil(food.carbs)}g G:
+                    {Math.ceil(food.fat)}g
                   </Text>
                 </View>
                 <View style={styles.foodRight}>
@@ -358,12 +358,12 @@ export default function HomeScreen() {
         const amt = parseInt(editState.amount) || 0;
         const baseMult = 100 / editState.food.amountGrams;
         return {
-          calories: Math.round(
+          calories: Math.ceil(
             (editState.food.calories * baseMult * amt) / 100,
           ),
-          protein: Number(((editState.food.protein * baseMult * amt) / 100).toFixed(1)),
-          carbs: Number(((editState.food.carbs * baseMult * amt) / 100).toFixed(1)),
-          fat: Number(((editState.food.fat * baseMult * amt) / 100).toFixed(1)),
+          protein: Math.ceil((editState.food.protein * baseMult * amt) / 100),
+          carbs: Math.ceil((editState.food.carbs * baseMult * amt) / 100),
+          fat: Math.ceil((editState.food.fat * baseMult * amt) / 100),
         };
       })()
     : null;

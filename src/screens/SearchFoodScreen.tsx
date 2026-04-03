@@ -71,7 +71,7 @@ const CATEGORY_ICONS: any = {
 // Helpers
 // ────────────────────────────────────────────
 function calcFromMacros(protein: number, carbs: number, fat: number) {
-  return Math.round(protein * 4 + carbs * 4 + fat * 9);
+  return Math.ceil(protein * 4 + carbs * 4 + fat * 9);
 }
 
 function MacroBadge({
@@ -96,7 +96,7 @@ function MacroBadge({
       ]}
     >
       <Text style={[badge.text, { color }]}>
-        {label} {value}g
+        {label} {Math.ceil(value)}g
       </Text>
     </View>
   );
@@ -273,6 +273,8 @@ export default function SearchFoodScreen({
         carbs: food.carbs,
         fat: food.fat,
         image: food.image,
+        servingSize: food.servingSize,
+        servingUnit: food.servingUnit,
       });
     }
   };
@@ -297,18 +299,12 @@ export default function SearchFoodScreen({
 
   const preview = selectedFood
     ? {
-        calories: Math.round(
+        calories: Math.ceil(
           (selectedFood.calories * (parseFloat(gramAmount) || 0)) / 100,
         ),
-        protein: Number(
-          ((selectedFood.protein * (parseFloat(gramAmount) || 0)) / 100).toFixed(1),
-        ),
-        carbs: Number(
-          ((selectedFood.carbs * (parseFloat(gramAmount) || 0)) / 100).toFixed(1),
-        ),
-        fat: Number(
-          ((selectedFood.fat * (parseFloat(gramAmount) || 0)) / 100).toFixed(1),
-        ),
+        protein: Math.ceil((selectedFood.protein * (parseFloat(gramAmount) || 0)) / 100),
+        carbs: Math.ceil((selectedFood.carbs * (parseFloat(gramAmount) || 0)) / 100),
+        fat: Math.ceil((selectedFood.fat * (parseFloat(gramAmount) || 0)) / 100),
       }
     : null;
 
@@ -340,10 +336,10 @@ export default function SearchFoodScreen({
 
     await addCustomFood({
       name: newFoodName.trim(),
-      protein: Number((protein * ratio).toFixed(1)),
-      carbs:   Number((carbs * ratio).toFixed(1)),
-      fat:     Number((fat * ratio).toFixed(1)),
-      calories: Math.round(calcFromMacros(protein, carbs, fat) * ratio),
+      protein: Math.ceil(protein * ratio),
+      carbs:   Math.ceil(carbs * ratio),
+      fat:     Math.ceil(fat * ratio),
+      calories: Math.ceil(calcFromMacros(protein, carbs, fat) * ratio),
       servingSize: amount,
       servingUnit: newFoodBaseUnit,
     });
@@ -384,11 +380,11 @@ export default function SearchFoodScreen({
   const mealTotals = ingredients.reduce(
     (acc, ing) => ({
       calories:
-        acc.calories + Math.round((ing.caloriesPer100 * ing.amountGrams) / 100),
+        acc.calories + Math.ceil((ing.caloriesPer100 * ing.amountGrams) / 100),
       protein:
-        acc.protein + Math.round((ing.proteinPer100 * ing.amountGrams) / 100),
-      carbs: acc.carbs + Math.round((ing.carbsPer100 * ing.amountGrams) / 100),
-      fat: acc.fat + Math.round((ing.fatPer100 * ing.amountGrams) / 100),
+        acc.protein + Math.ceil((ing.proteinPer100 * ing.amountGrams) / 100),
+      carbs: acc.carbs + Math.ceil((ing.carbsPer100 * ing.amountGrams) / 100),
+      fat: acc.fat + Math.ceil((ing.fatPer100 * ing.amountGrams) / 100),
       grams: acc.grams + ing.amountGrams,
     }),
     { calories: 0, protein: 0, carbs: 0, fat: 0, grams: 0 },
@@ -515,28 +511,22 @@ export default function SearchFoodScreen({
             <Text style={styles.foodSub}>
               {item.servingSize || 100}
               {item.servingUnit || "g"} •{" "}
-              {Math.round((item.calories * (item.servingSize || 100)) / 100)} kcal
+              {Math.ceil((item.calories * (item.servingSize || 100)) / 100)} kcal
             </Text>
             <View style={styles.macroBadgeRow}>
               <MacroBadge
                 label="P"
-                value={Number(
-                  ((item.protein * (item.servingSize || 100)) / 100).toFixed(1),
-                )}
+                value={Math.ceil((item.protein * (item.servingSize || 100)) / 100)}
                 color={theme.colors.protein}
               />
               <MacroBadge
                 label="C"
-                value={Number(
-                  ((item.carbs * (item.servingSize || 100)) / 100).toFixed(1),
-                )}
+                value={Math.ceil((item.carbs * (item.servingSize || 100)) / 100)}
                 color={theme.colors.carbs}
               />
               <MacroBadge
                 label="G"
-                value={Number(
-                  ((item.fat * (item.servingSize || 100)) / 100).toFixed(1),
-                )}
+                value={Math.ceil((item.fat * (item.servingSize || 100)) / 100)}
                 color={theme.colors.fat}
               />
             </View>
@@ -1380,32 +1370,17 @@ export default function SearchFoodScreen({
                         <View style={styles.macroBadgeRow}>
                           <MacroBadge
                             label="P"
-                            value={Number(
-                              (
-                                (food.protein * (food.servingSize || 100)) /
-                                100
-                              ).toFixed(1),
-                            )}
+                            value={Math.ceil((food.protein * (food.servingSize || 100)) / 100)}
                             color={theme.colors.protein}
                           />
                           <MacroBadge
                             label="C"
-                            value={Number(
-                              (
-                                (food.carbs * (food.servingSize || 100)) /
-                                100
-                              ).toFixed(1),
-                            )}
+                            value={Math.ceil((food.carbs * (food.servingSize || 100)) / 100)}
                             color={theme.colors.carbs}
                           />
                           <MacroBadge
                             label="G"
-                            value={Number(
-                              (
-                                (food.fat * (food.servingSize || 100)) /
-                                100
-                              ).toFixed(1),
-                            )}
+                            value={Math.ceil((food.fat * (food.servingSize || 100)) / 100)}
                             color={theme.colors.fat}
                           />
                         </View>

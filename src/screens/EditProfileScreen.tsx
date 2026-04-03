@@ -106,14 +106,14 @@ function calculateMifflinStJeor(profile: ProfileData): number | null {
 
   const tdee = bmr * ACTIVITY_LABELS[profile.activityLevel].factor;
 
-  if (profile.goal === "maintain") return Math.round(tdee);
+  if (profile.goal === "maintain") return Math.ceil(tdee);
 
   const baseAdjustment = GOAL_LABELS[profile.goal].adjustment;
   const intensity =
     GOAL_INTENSITIES[profile.goalIntensity || "moderate"].factor;
   const goalAdjustment = baseAdjustment * intensity;
 
-  return Math.round(tdee + goalAdjustment);
+  return Math.ceil(tdee + goalAdjustment);
 }
 
 export default function EditProfileScreen() {
@@ -240,9 +240,9 @@ export default function EditProfileScreen() {
       const calories = estimatedCalories ?? 2000;
       await setTargets({
         calories,
-        protein: Math.round((calories * p) / 100 / 4),
-        carbs: Math.round((calories * c) / 100 / 4),
-        fat: Math.round((calories * f) / 100 / 9),
+        protein: Math.ceil((calories * p) / 100 / 4),
+        carbs: Math.ceil((calories * c) / 100 / 4),
+        fat: Math.ceil((calories * f) / 100 / 9),
         water: parseInt(waterTarget) || 2500,
       });
 
