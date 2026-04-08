@@ -26,6 +26,9 @@
       "eas": {
         "projectId": "dc275a49-b26c-49ef-a0a5-77ff9d29d006"
       }
-    }
+    },
+    "plugins": [
+      "@react-native-community/datetimepicker"
+    ]
   }
 }

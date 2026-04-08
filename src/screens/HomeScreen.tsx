@@ -75,6 +75,7 @@ interface EditState {
 export default function HomeScreen() {
   const {
     targets,
+    adjustedTargets,
     meals,
     removeFoodFromMeal,
     updateFoodInMeal,
@@ -452,8 +453,8 @@ export default function HomeScreen() {
         {/* Calorie Ring Card */}
         <View style={styles.ringCard}>
           <CalorieRing
-            consumed={totals.calories - exerciseCalories}
-            target={targets.calories}
+            consumed={totals.calories}
+            target={adjustedTargets.calories}
             size={180}
           />
 
@@ -462,19 +463,19 @@ export default function HomeScreen() {
             <MacroChip
               label="Proteína"
               current={totals.protein}
-              target={targets.protein}
+              target={adjustedTargets.protein}
               color={theme.colors.protein}
             />
             <MacroChip
               label="Carboidrato"
               current={totals.carbs}
-              target={targets.carbs}
+              target={adjustedTargets.carbs}
               color={theme.colors.carbs}
             />
             <MacroChip
               label="Gordura"
               current={totals.fat}
-              target={targets.fat}
+              target={adjustedTargets.fat}
               color={theme.colors.fat}
             />
           </View>

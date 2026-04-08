@@ -26,7 +26,9 @@ import {
   Wheat,
   X,
   Zap,
+  ScanBarcode, // changed from ScanLine
 } from "lucide-react-native";
+import { CameraView, useCameraPermissions } from "expo-camera";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -41,7 +43,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { RootStackParamList } from "../../App";
 import {
   CustomMeal,
@@ -53,8 +55,8 @@ import {
 import { useTheme } from "../context/ThemeContext";
 import { useAnimatedKeyboard } from "../hooks/useAnimatedKeyboard";
 import { FOOD_CATEGORIES, staticFoodDatabase } from "../services/foodDatabase";
-import { searchOpenFoodFacts } from "../services/openFoodFacts";
 import { getDominantColor } from "../utils/foodUtils";
+import { searchOpenFoodFacts } from "../services/openFoodFacts";
 
 type SearchFoodScreenRouteProp = RouteProp<RootStackParamList, "Search">;
 
@@ -155,11 +157,14 @@ export default function SearchFoodScreen({
 
   const [mainTab, setMainTab] = useState<MainTab>("foods");
 
-  // ── Foods tab state ──
   const [query, setQuery] = useState("");
   const [selectedFood, setSelectedFood] = useState<Food | null>(null);
   const [gramAmount, setGramAmount] = useState("100");
   const [editingFood, setEditingFood] = useState<Food | null>(null);
+  
+  // ── Scanner State ──
+  const [isScanning, setIsScanning] = useState(false);
+  const [permission, requestPermission] = useCameraPermissions();
 
   // ── Meal builder state ──
   const [mealBuilderOpen, setMealBuilderOpen] = useState(false);
@@ -244,6 +249,20 @@ export default function SearchFoodScreen({
       activeCategory === "all" || (f as any).category === activeCategory;
     return matchesQuery && matchesCategory;
   });
+
+  const handleBarcodeScanned = async ({ data }: { data: string }) => {
+    setIsScanning(false);
+    setIsSearchingApi(true);
+    const { searchByBarcode } = await import("../services/openFoodFacts");
+    const result = await searchByBarcode(data);
+    setIsSearchingApi(false);
+    
+    if (result) {
+      openAddFood(result);
+    } else {
+      showAlert("Não encontrado", "Este código de barras não foi encontrado no banco de dados.", "warning");
+    }
+  };
 
   // ─────────────────── Food Tab ───────────────────
   const openAddFood = (food: Food) => {
@@ -732,12 +751,51 @@ export default function SearchFoodScreen({
               onChangeText={setQuery}
               autoCapitalize="none"
             />
-            {query.length > 0 && (
+            {query.length > 0 ? (
               <TouchableOpacity onPress={() => setQuery("")}>
                 <X size={16} color={theme.colors.textMuted} strokeWidth={2} />
               </TouchableOpacity>
+            ) : (
+              <TouchableOpacity onPress={async () => {
+                if (!permission?.granted) await requestPermission();
+                setIsScanning(true);
+              }}>
+                <ScanBarcode size={18} color={theme.colors.textMuted} strokeWidth={2} />
+              </TouchableOpacity>
             )}
           </View>
+
+          {/* Scanner Modal */}
+          <Modal visible={isScanning} animationType="slide" onRequestClose={() => setIsScanning(false)}>
+            <View style={{flex: 1, backgroundColor: '#000'}}>
+               {permission?.granted ? (
+                 <View style={{flex: 1}}>
+                   <CameraView
+                     style={{...StyleSheet.absoluteFillObject}}
+                     facing="back"
+                     onBarcodeScanned={handleBarcodeScanned}
+                     barcodeScannerSettings={{
+                       barcodeTypes: ["ean13", "ean8", "upc_e", "upc_a"],
+                     }}
+                   />
+                   <SafeAreaView style={{flex: 1, justifyContent: 'space-between', padding: 20}} pointerEvents="box-none">
+                     <TouchableOpacity onPress={() => setIsScanning(false)} style={{alignSelf: 'flex-start', padding: 10, backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 20}}>
+                        <X size={24} color="#FFF" />
+                     </TouchableOpacity>
+                     <View style={{alignSelf: 'center', borderColor: theme.colors.primary, borderWidth: 2, width: 250, height: 150, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.1)'}} pointerEvents="none" />
+                     <View pointerEvents="none" />
+                   </SafeAreaView>
+                 </View>
+               ) : (
+                 <View style={{flex: 1, justifyContent: 'center', alignItems: 'center'}}>
+                    <Text style={{color: '#fff', fontSize: 16}}>Acesso à câmera necessário.</Text>
+                    <TouchableOpacity onPress={requestPermission} style={{marginTop: 20, padding: 15, backgroundColor: theme.colors.primary, borderRadius: 10}}>
+                       <Text style={{color: '#fff', fontWeight: 'bold'}}>Permitir Câmara</Text>
+                    </TouchableOpacity>
+                 </View>
+               )}
+            </View>
+          </Modal>
 
           {/* Category Scroller */}
           {!query && (
@@ -1007,7 +1065,34 @@ export default function SearchFoodScreen({
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
             >
-              <Text style={styles.modalTitle}>{selectedFood?.name}</Text>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                <TextInput 
+                   style={[styles.modalTitle, { flex: 1, marginRight: 10, padding: 0, textAlignVertical: 'top' }]} 
+                   value={selectedFood?.name || ""}
+                   onChangeText={(text) => setSelectedFood(prev => prev ? { ...prev, name: text } : null)}
+                   multiline
+                />
+                {selectedFood && !customFoods.some(f => f.id === selectedFood.id) && (
+                   <TouchableOpacity
+                     style={{ padding: 5 }}
+                     onPress={() => toggleFavorite(selectedFood)}
+                   >
+                     <Star
+                        size={22}
+                        color={
+                          customFoods.some((f) => f.name === selectedFood?.name)
+                            ? theme.colors.fat
+                            : theme.colors.textMuted
+                        }
+                        fill={
+                          customFoods.some((f) => f.name === selectedFood?.name)
+                            ? theme.colors.fat
+                            : "transparent"
+                        }
+                     />
+                   </TouchableOpacity>
+                )}
+              </View>
               <Text style={styles.modalSubtitle}>
                 Adicionar a qual refeição?
               </Text>

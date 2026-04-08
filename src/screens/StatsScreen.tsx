@@ -7,6 +7,7 @@ import {
   TrendingDown,
   TrendingUp,
   Zap,
+  FileText,
 } from "lucide-react-native";
 import React, { useCallback, useEffect, useState } from "react";
 import {
@@ -38,13 +39,15 @@ const { width } = Dimensions.get("window");
 const CHART_H = 140;
 const CHART_W = width - 64; // 16px padding each side + 16px inside card
 
-type Period = "7D" | "30D" | "3M";
+type Period = "7D" | "15D" | "30D";
 
 interface DayData {
   dateKey: string; // YYYY-MM-DD
   label: string; // "Seg", "17/3", etc.
   calories: number;
   water: number;
+  exercises: number;
+  mealsDetail?: any[];
 }
 
 // ─────────────────────────────────────────
@@ -64,7 +67,7 @@ const WEEK_LABELS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
 function buildDateRange(period: Period): Date[] {
   const today = new Date();
-  const count = period === "7D" ? 7 : period === "30D" ? 30 : 90;
+  const count = period === "7D" ? 7 : period === "15D" ? 15 : 30;
   return Array.from({ length: count }, (_, i) =>
     subtractDays(today, count - 1 - i)
   );
@@ -139,7 +142,8 @@ function CaloriesBarChart({
           const barH = hasData ? Math.max((d.calories / maxVal) * CHART_H, 2) : 2;
           const x = i * (barW + 6);
           const y = CHART_H - barH;
-          const hit = d.calories >= target * 0.92;
+          const dayTarget = target + d.exercises;
+          const hit = d.calories >= dayTarget * 0.92;
           return (
             <React.Fragment key={d.dateKey}>
               <Rect
@@ -247,14 +251,14 @@ function WeeklyBalanceLine({ data, target }: { data: DayData[]; target: number }
   const { theme } = useTheme();
   const styles = getStyles(theme);
   const displayData = data.slice(-7);
-  // daily balance = calories - target
-  const balances = displayData.map((d) => d.calories - target);
+  // daily balance = calories - (target + exercises)
+  const balances = displayData.map((d) => d.calories - (target + d.exercises));
   const midY = CHART_H / 2;
 
   // Cumulative balance for line chart (only counting days with data)
   const cumulative: number[] = [];
   displayData.reduce((acc, d, i) => {
-    const dailyBal = d.calories > 0 ? d.calories - target : 0;
+    const dailyBal = d.calories > 0 ? d.calories - (target + d.exercises) : 0;
     cumulative[i] = acc + dailyBal;
     return acc + dailyBal;
   }, 0);
@@ -368,6 +372,34 @@ export default function StatsScreen() {
   const [period, setPeriod] = useState<Period>("7D");
   const [loading, setLoading] = useState(true);
   const [historyData, setHistoryData] = useState<DayData[]>([]);
+  const [generatingPDF, setGeneratingPDF] = useState(false);
+  const [userName, setUserName] = useState("Usuário");
+
+  useEffect(() => {
+    AsyncStorage.getItem('user_profile').then(res => {
+       if (res) {
+          const profile = JSON.parse(res);
+          if (profile.name) setUserName(profile.name);
+       }
+    })
+  }, []);
+
+  const handleExportPDF = async () => {
+    try {
+       setGeneratingPDF(true);
+       const { generateWeeklyPDF } = await import("../utils/pdfGenerator");
+       await generateWeeklyPDF({
+          historyData,
+          targets,
+          userName,
+          totalPeriodDays: period === "7D" ? 7 : period === "15D" ? 15 : 30
+       });
+    } catch (e) {
+       console.error("PDF Fail", e);
+    } finally {
+       setGeneratingPDF(false);
+    }
+  };
 
   // ── Load historical data ──────────────────
   const loadHistory = useCallback(async (p: Period) => {
@@ -380,30 +412,52 @@ export default function StatsScreen() {
         try {
           const raw = await AsyncStorage.getItem(`daily_${key}`);
           let calories = 0;
+          let mealsDetail: any[] = [];
           if (raw) {
             const mealsObj = JSON.parse(raw);
-            Object.values(mealsObj).forEach((foods: any) => {
-              (foods as any[]).forEach((f: any) => {
-                calories += f.calories || 0;
+            Object.keys(mealsObj).forEach((mealKey: string) => {
+              const foods = mealsObj[mealKey] as any[];
+              if (foods && foods.length > 0) {
+                 mealsDetail.push({
+                   mealKey,
+                   foods: foods.map(f => ({ name: f.name || f.foodName, amountGrams: f.amountGrams, calories: Math.ceil((f.calories || f.caloriesPer100 || 0) * (f.amountGrams / 100)) }))
+                 });
+              }
+              foods.forEach((f: any) => {
+                const cals = f.calories !== undefined ? f.calories : Math.ceil((f.caloriesPer100 || 0) * (f.amountGrams / 100));
+                calories += cals;
               });
             });
           }
           
           const rawWater = await AsyncStorage.getItem(`daily_water_${key}`);
           const water = rawWater ? parseInt(rawWater, 10) || 0 : 0;
+          
+          let exercises = 0;
+          try {
+            const rawEx = await AsyncStorage.getItem(`daily_exercises_${key}`);
+            if (rawEx) {
+               const exs = JSON.parse(rawEx);
+               exs.forEach((e: any) => {
+                  exercises += e.calories || 0;
+               });
+            }
+          } catch {}
 
           const dayOfWeek = date.getDay();
           const label =
             p === "7D"
               ? WEEK_LABELS[dayOfWeek]
               : `${date.getDate()}/${date.getMonth() + 1}`;
-          return { dateKey: key, label, calories, water };
+          return { dateKey: key, label, calories, water, exercises, mealsDetail };
         } catch {
           return {
             dateKey: key,
             label: WEEK_LABELS[date.getDay()],
             calories: 0,
             water: 0,
+            exercises: 0,
+            mealsDetail: []
           };
         }
       })
@@ -429,12 +483,12 @@ export default function StatsScreen() {
   const avgWater = waterDaysCount > 0 ? Math.round(totalWater / waterDaysCount) : 0;
 
   const weeklyBalance = historyData.reduce(
-    (s, d) => s + (d.calories > 0 ? (d.calories - targets.calories) : 0),
+    (s, d) => s + (d.calories > 0 ? (d.calories - (targets.calories + d.exercises)) : 0),
     0
   );
   
   const daysOnTarget = historyData.filter(
-    (d) => d.calories > 0 && Math.abs(d.calories - targets.calories) <= targets.calories * 0.08
+    (d) => d.calories > 0 && Math.abs(d.calories - (targets.calories + d.exercises)) <= (targets.calories + d.exercises) * 0.08
   ).length;
   
   const consistency =
@@ -442,7 +496,7 @@ export default function StatsScreen() {
       ? Math.round((activeDaysCount / historyData.length) * 100)
       : 0;
 
-  const PERIODS: Period[] = ["7D", "30D", "3M"];
+  const PERIODS: Period[] = ["7D", "15D", "30D"];
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
@@ -462,12 +516,21 @@ export default function StatsScreen() {
             <Text style={styles.headerTitle}>Estatísticas</Text>
             <Text style={styles.headerSub}>Análise do seu progresso</Text>
           </View>
-          <View style={styles.headerIcon}>
-            <CalendarDays
-              size={22}
-              color={theme.colors.primary}
-              strokeWidth={2}
-            />
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <TouchableOpacity 
+              style={[styles.headerIcon, { backgroundColor: theme.colors.surface }]}
+              onPress={handleExportPDF}
+              disabled={generatingPDF}
+            >
+              {generatingPDF ? <ActivityIndicator size="small" color={theme.colors.primary} /> : <FileText size={22} color={theme.colors.primary} strokeWidth={2} />}
+            </TouchableOpacity>
+            <View style={styles.headerIcon}>
+              <CalendarDays
+                size={22}
+                color={theme.colors.primary}
+                strokeWidth={2}
+              />
+            </View>
           </View>
         </View>
 

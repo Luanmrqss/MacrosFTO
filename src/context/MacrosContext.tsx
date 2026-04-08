@@ -4,6 +4,7 @@ import React, {
   ReactNode,
   useContext,
   useEffect,
+  useMemo,
   useState,
 } from "react";
 import CustomAlert, { AlertType } from "../components/CustomAlert";
@@ -122,6 +123,7 @@ interface MacrosContextType {
   deleteMeal: (mealKey: MealKey) => Promise<void>;
   currentDate: string;
   setCurrentDate: (date: string) => void;
+  adjustedTargets: Targets;
 }
 
 export const MacrosContext = createContext<MacrosContextType | undefined>(
@@ -175,6 +177,33 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
   const [exercises, setExercises] = useState<ExerciseItem[]>([]);
   const [waterIntake, setWaterIntake] = useState(0);
   const exerciseCalories = exercises.reduce((sum, ex) => sum + ex.calories, 0);
+
+  const adjustedTargets: Targets = useMemo(() => {
+    if (exerciseCalories === 0) return targets;
+
+    // Distribute proportionally between carbs and fat
+    const carbCals = targets.carbs * 4;
+    const fatCals = targets.fat * 9;
+    const totalFlexCals = carbCals + fatCals;
+
+    if (totalFlexCals === 0) {
+      return {
+        ...targets,
+        calories: targets.calories + exerciseCalories,
+        carbs: targets.carbs + Math.ceil(exerciseCalories / 4),
+      };
+    }
+
+    const extraCarbCals = exerciseCalories * (carbCals / totalFlexCals);
+    const extraFatCals = exerciseCalories * (fatCals / totalFlexCals);
+
+    return {
+      ...targets,
+      calories: targets.calories + exerciseCalories,
+      carbs: targets.carbs + Math.ceil(extraCarbCals / 4),
+      fat: targets.fat + Math.ceil(extraFatCals / 9),
+    };
+  }, [targets, exerciseCalories]);
 
   // Alert State
   const [alertConfig, setAlertConfig] = useState<{
@@ -644,6 +673,7 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
           setIsLoading(true);
           setCurrentDate(date);
         },
+        adjustedTargets,
       }}
     >
       {children}

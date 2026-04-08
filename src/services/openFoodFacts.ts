@@ -15,6 +15,46 @@ interface OFFProduct {
   };
 }
 
+export const searchByBarcode = async (barcode: string): Promise<Food | null> => {
+  const url = `https://world.openfoodfacts.org/api/v0/product/${barcode}.json`;
+  
+  try {
+    const response = await fetch(url, {
+      headers: {
+        'User-Agent': 'MacrosFTO - Android - 1.0.0',
+        'Accept': 'application/json',
+      }
+    });
+
+    if (!response.ok) return null;
+
+    const data = await response.json();
+    if (data.status !== 1 || !data.product) return null;
+
+    const p = data.product as OFFProduct;
+    if (!p.nutriments) p.nutriments = {}; // Fallback if no macros
+    
+    // Provide fallback for missing name
+    const productName = p.product_name || p.brands || 'Produto Desconhecido';
+    
+    // Convert to our format
+    return {
+      id: `off-${p._id}`,
+      name: `${productName}${p.brands && p.product_name ? ` - ${p.brands}` : ''}`,
+      calories: Math.round(p.nutriments['energy-kcal_100g'] || 0),
+      protein:  Number((p.nutriments.proteins_100g || 0).toFixed(1)),
+      carbs:    Number((p.nutriments.carbohydrates_100g || 0).toFixed(1)),
+      fat:      Number((p.nutriments.fat_100g || 0).toFixed(1)),
+      image:    p.image_front_small_url,
+      servingSize: p.serving_quantity ? Number(p.serving_quantity) : undefined,
+      servingUnit: p.serving_size ? p.serving_size.replace(/[0-9.\s]/g, '') || 'g' : 'g',
+    };
+  } catch (err) {
+    console.error('Error fetching barcode:', err);
+    return null;
+  }
+};
+
 export const searchOpenFoodFacts = async (query: string, signal?: AbortSignal): Promise<Food[]> => {
   if (!query || query.length < 3) return [];
 
