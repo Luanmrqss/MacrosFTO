@@ -17,6 +17,7 @@ import {
   Minus,
   Pencil,
   Plus,
+  Filter,
   Salad,
   Search,
   Star,
@@ -56,7 +57,7 @@ import { useTheme } from "../context/ThemeContext";
 import { useAnimatedKeyboard } from "../hooks/useAnimatedKeyboard";
 import { FOOD_CATEGORIES, staticFoodDatabase } from "../services/foodDatabase";
 import { getDominantColor } from "../utils/foodUtils";
-import { searchOpenFoodFacts } from "../services/openFoodFacts";
+import { errorMessage, searchOpenFoodFacts } from "../services/openFoodFacts";
 
 type SearchFoodScreenRouteProp = RouteProp<RootStackParamList, "Search">;
 
@@ -193,6 +194,12 @@ export default function SearchFoodScreen({
   const [apiResults, setApiResults] = useState<Food[]>([]);
   const [isSearchingApi, setIsSearchingApi] = useState(false);
   const [activeCategory, setActiveCategory] = useState("all");
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [showFilters, setShowFilters] = useState(false);
+
+  // Sort mode for local library
+  type SortMode = 'default' | 'alpha' | 'calories' | 'protein';
+  const [sortMode, setSortMode] = useState<SortMode>('default');
 
   useEffect(() => {
     if (route?.params?.preSelectedFood) {
@@ -206,11 +213,14 @@ export default function SearchFoodScreen({
     const delayDebounceFn = setTimeout(async () => {
       if (query.trim().length >= 3) {
         setIsSearchingApi(true);
-        const results = await searchOpenFoodFacts(query, controller.signal);
+        setSearchError(null);
+        const { results, error } = await searchOpenFoodFacts(query, controller.signal);
         setApiResults(results);
+        if (error) setSearchError(errorMessage(error));
         setIsSearchingApi(false);
       } else {
         setApiResults([]);
+        setSearchError(null);
       }
     }, 500);
     return () => {
@@ -224,7 +234,7 @@ export default function SearchFoodScreen({
     const delayDebounceFn = setTimeout(async () => {
       if (ingFoodSearch.trim().length >= 3) {
         setIsSearchingIngApi(true);
-        const results = await searchOpenFoodFacts(ingFoodSearch, controller.signal);
+        const { results } = await searchOpenFoodFacts(ingFoodSearch, controller.signal);
         setIngApiResults(results);
         setIsSearchingIngApi(false);
       } else {
@@ -248,6 +258,22 @@ export default function SearchFoodScreen({
     const matchesCategory =
       activeCategory === "all" || (f as any).category === activeCategory;
     return matchesQuery && matchesCategory;
+  });
+
+  // Apply sort to local library results
+  const sortedFoods = [...filteredFoods].sort((a, b) => {
+    if (sortMode === 'alpha') return a.name.localeCompare(b.name, 'pt-BR');
+    if (sortMode === 'calories') {
+      const aVal = (a.calories * (a.servingSize || 100)) / 100;
+      const bVal = (b.calories * (b.servingSize || 100)) / 100;
+      return bVal - aVal;
+    }
+    if (sortMode === 'protein') {
+      const aVal = (a.protein * (a.servingSize || 100)) / 100;
+      const bVal = (b.protein * (b.servingSize || 100)) / 100;
+      return bVal - aVal;
+    }
+    return 0; // 'default': custom foods first (already at top from filteredFoods)
   });
 
   const handleBarcodeScanned = async ({ data }: { data: string }) => {
@@ -614,7 +640,11 @@ export default function SearchFoodScreen({
   };
 
   const renderMealItem = ({ item }: { item: CustomMeal }) => (
-    <View style={styles.mealCard}>
+    <TouchableOpacity
+      style={styles.mealCard}
+      onPress={() => setSelectedMealForAdd(item)}
+      activeOpacity={0.7}
+    >
       <View style={styles.mealCardHeader}>
         <View style={styles.mealIconBg}>
           <Salad size={16} color={theme.colors.secondary} strokeWidth={2.5} />
@@ -677,7 +707,7 @@ export default function SearchFoodScreen({
           ))}
         </View>
       )}
-    </View>
+    </TouchableOpacity>
   );
 
   return (
@@ -833,7 +863,50 @@ export default function SearchFoodScreen({
                     </TouchableOpacity>
                   );
                 })}
+                <TouchableOpacity
+                  style={[
+                    styles.categoryChip,
+                    showFilters && styles.categoryChipActive,
+                  ]}
+                  onPress={() => setShowFilters(!showFilters)}
+                >
+                  <Filter
+                    size={14}
+                    color={showFilters ? "#fff" : theme.colors.textMuted}
+                    strokeWidth={2.5}
+                  />
+                  <Text
+                    style={[
+                      styles.categoryLabel,
+                      showFilters && styles.categoryLabelActive,
+                    ]}
+                  >
+                    Outros filtros
+                  </Text>
+                </TouchableOpacity>
               </ScrollView>
+            </View>
+          )}
+
+          {/* Sort Row */}
+          {(!query || filteredFoods.length > 0) && showFilters && (
+            <View style={styles.sortRow}>
+              {([
+                { id: 'default', label: 'Meus' },
+                { id: 'alpha',   label: 'A-Z' },
+                { id: 'calories', label: 'Kcal' },
+                { id: 'protein',  label: 'Prot' },
+              ] as const).map((s) => (
+                <TouchableOpacity
+                  key={s.id}
+                  style={[styles.sortChip, sortMode === s.id && styles.sortChipActive]}
+                  onPress={() => setSortMode(s.id)}
+                >
+                  <Text style={[styles.sortChipText, sortMode === s.id && styles.sortChipTextActive]}>
+                    {s.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
             </View>
           )}
 
@@ -854,8 +927,26 @@ export default function SearchFoodScreen({
             </View>
           )}
 
+          {/* API Error UI */}
+          {searchError && !isSearchingApi && (
+            <View style={styles.errorBox}>
+              <Text style={styles.errorText}>{searchError}</Text>
+              <TouchableOpacity
+                style={styles.retryBtn}
+                onPress={() => {
+                  // Force re-trigger the search effect
+                  setSearchError(null);
+                  setQuery((q) => q + ' ');
+                  setTimeout(() => setQuery((q) => q.trimEnd()), 50);
+                }}
+              >
+                <Text style={styles.retryText}>Tentar novamente</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
           <FlatList
-            data={[...filteredFoods, ...apiResults]}
+            data={[...sortedFoods, ...apiResults]}
             keyExtractor={(item, i) => `${item.id}-${i}`}
             renderItem={renderFoodItem}
             style={{ flex: 1 }}
@@ -2551,5 +2642,66 @@ function getStyles(theme: any) {
     categoryLabelActive: {
       color: "#fff",
     },
+    // ── Sort Row ──
+    sortRow: {
+      flexDirection: 'row',
+      gap: 6,
+      paddingHorizontal: 4,
+      marginBottom: 8,
+      marginTop: 4,
+    },
+    sortChip: {
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: theme.borderRadius.full,
+      backgroundColor: theme.colors.surfaceElevated,
+      borderWidth: 1,
+      borderColor: theme.colors.borderLight,
+    },
+    sortChipActive: {
+      backgroundColor: theme.colors.primary,
+      borderColor: theme.colors.primary,
+    },
+    sortChipText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: theme.colors.textMuted,
+    },
+    sortChipTextActive: {
+      color: '#fff',
+    },
+    // ── API Error UI ──
+    errorBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: theme.colors.error + '15',
+      borderRadius: theme.borderRadius.m,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      marginHorizontal: 4,
+      marginBottom: 8,
+      borderWidth: 1,
+      borderColor: theme.colors.error + '40',
+      gap: 8,
+    },
+    errorText: {
+      flex: 1,
+      fontSize: 12,
+      color: theme.colors.error,
+      fontWeight: '500',
+    },
+    retryBtn: {
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      backgroundColor: theme.colors.error,
+      borderRadius: 8,
+    },
+    retryText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: '#fff',
+    },
   });
 }
+

@@ -5,10 +5,12 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import CustomAlert, { AlertType } from "../components/CustomAlert";
 import { getLocalDateString } from "../utils/dateUtils";
+import { generateId } from "../utils/uuid";
 
 export interface Food {
   id?: string;
@@ -81,6 +83,11 @@ export interface MealMetadata {
   [key: string]: MealInfo;
 }
 
+export interface PendingDelete {
+  mealKey: MealKey;
+  food: EatenFood;
+}
+
 interface MacrosContextType {
   targets: Targets;
   setTargets: (t: Targets) => Promise<void>;
@@ -91,6 +98,8 @@ interface MacrosContextType {
   customMeals: CustomMeal[];
   addFoodToMeal: (mealKey: MealKey, food: Food, amountGrams: number) => void;
   removeFoodFromMeal: (mealKey: MealKey, eatenFoodId: string) => void;
+  undoRemoveFood: () => void;
+  pendingDelete: PendingDelete | null;
   updateFoodInMeal: (
     mealKey: MealKey,
     eatenFoodId: string,
@@ -177,6 +186,10 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
   const [exercises, setExercises] = useState<ExerciseItem[]>([]);
   const [waterIntake, setWaterIntake] = useState(0);
   const exerciseCalories = exercises.reduce((sum, ex) => sum + ex.calories, 0);
+
+  // ── Undo delete ──────────────────────────────────
+  const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
+  const pendingDeleteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const adjustedTargets: Targets = useMemo(() => {
     if (exerciseCalories === 0) return targets;
@@ -334,7 +347,7 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
   };
 
   const addExercise = (name: string, calories: number) => {
-    const ex = { id: Math.random().toString(36).substr(2, 9), name, calories };
+    const ex = { id: generateId(), name, calories };
     saveExercises([...exercises, ex]);
   };
 
@@ -365,7 +378,7 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
   const addFoodToMeal = (mealKey: MealKey, food: Food, amountGrams: number) => {
     const eatenFood: EatenFood = {
       ...food,
-      id: Math.random().toString(36).substr(2, 9),
+      id: generateId(),
       amountGrams,
       // Calculate macros for the specific amount (always based on 100g internal storage)
       calories: Math.ceil((food.calories * amountGrams) / 100),
@@ -383,7 +396,7 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
 
   const addCustomMealToDaily = (mealKey: MealKey, customMeal: CustomMeal) => {
     const newFoods: EatenFood[] = customMeal.ingredients.map((ing) => ({
-      id: Math.random().toString(36).substr(2, 9),
+      id: generateId(),
       name: ing.foodName,
       amountGrams: ing.amountGrams,
       calories: Math.ceil((ing.caloriesPer100 * ing.amountGrams) / 100),
@@ -400,11 +413,41 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
   };
 
   const removeFoodFromMeal = (mealKey: MealKey, eatenFoodId: string) => {
+    const foodToDelete = meals[mealKey]?.find((f) => f.id === eatenFoodId);
+    if (!foodToDelete) return;
+
     const newMeals = {
       ...meals,
       [mealKey]: meals[mealKey].filter((f) => f.id !== eatenFoodId),
     };
+    // Save to storage immediately (safe even with undo — undo will re-save)
     saveData(newMeals);
+
+    // Cancel any previous pending delete before starting a new one
+    if (pendingDeleteTimer.current) clearTimeout(pendingDeleteTimer.current);
+
+    setPendingDelete({ mealKey, food: foodToDelete });
+    pendingDeleteTimer.current = setTimeout(() => {
+      setPendingDelete(null);
+      pendingDeleteTimer.current = null;
+    }, 3500);
+  };
+
+  const undoRemoveFood = () => {
+    if (!pendingDelete || !pendingDeleteTimer.current) return;
+    clearTimeout(pendingDeleteTimer.current);
+    pendingDeleteTimer.current = null;
+
+    // Re-add the food to its meal and persist
+    const restoredMeals = {
+      ...meals,
+      [pendingDelete.mealKey]: [
+        ...(meals[pendingDelete.mealKey] || []),
+        pendingDelete.food,
+      ],
+    };
+    saveData(restoredMeals);
+    setPendingDelete(null);
   };
 
   const updateFoodInMeal = (
@@ -436,7 +479,7 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
   const addCustomFood = async (food: Omit<Food, "id">) => {
     const newFood: Food = {
       ...food,
-      id: Math.random().toString(36).substr(2, 9),
+      id: generateId(),
     };
     const newList = [...customFoods, newFood];
     setCustomFoods(newList);
@@ -458,7 +501,7 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
   const addCustomMeal = async (meal: Omit<CustomMeal, "id">) => {
     const newMeal: CustomMeal = {
       ...meal,
-      id: Math.random().toString(36).substr(2, 9),
+      id: generateId(),
     };
     const newList = [...customMeals, newMeal];
     setCustomMeals(newList);
@@ -607,6 +650,8 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
         customMeals,
         addFoodToMeal,
         removeFoodFromMeal,
+        undoRemoveFood,
+        pendingDelete,
         updateFoodInMeal,
         addCustomFood,
         updateCustomFood,
@@ -627,7 +672,7 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
         setWater,
         addCustomMealToDaily,
         addNewMeal: async (name, color, icon) => {
-          const key = `meal_${Math.random().toString(36).substr(2, 9)}`;
+          const key = `meal_${generateId()}`;
           const newMeta = { ...mealMetadata, [key]: { name, color, icon } };
           setMealMetadata(newMeta);
 

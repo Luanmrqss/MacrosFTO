@@ -1,40 +1,40 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { NavigationProp, useNavigation } from "@react-navigation/native";
 import {
-    Apple,
-    Beef,
-    Check,
-    ChevronRight,
-    Coffee,
-    Cookie,
-    Droplet,
-    Drumstick,
-    Fish,
-    Flame,
-    GlassWater,
-    Grape,
-    Leaf,
-    Minus,
-    Moon,
-    Pencil,
-    Pizza,
-    Plus,
-    Sandwich,
-    Sunset,
-    Trash2,
-    UtensilsCrossed,
+  Apple,
+  Beef,
+  Check,
+  ChevronRight,
+  Coffee,
+  Cookie,
+  Droplet,
+  Drumstick,
+  Fish,
+  Flame,
+  GlassWater,
+  Grape,
+  Leaf,
+  Minus,
+  Moon,
+  Pencil,
+  Pizza,
+  Plus,
+  Sandwich,
+  Sunset,
+  Trash2,
+  UtensilsCrossed,
 } from "lucide-react-native";
 import React, { useEffect, useState } from "react";
 import {
-    Animated,
-    Modal,
-    ScrollView,
-    StatusBar,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  Animated,
+  Modal,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RootStackParamList } from "../../App";
@@ -92,6 +92,8 @@ export default function HomeScreen() {
     deleteMeal,
     currentDate,
     setCurrentDate,
+    pendingDelete,
+    undoRemoveFood,
   } = useMacros();
   const { theme } = useTheme();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
@@ -110,6 +112,41 @@ export default function HomeScreen() {
   const [tempExerciseCals, setTempExerciseCals] = useState("");
   const [tempExerciseName, setTempExerciseName] = useState("");
   const [showDateStrip, setShowDateStrip] = useState(false);
+
+  // ── SnackBar (undo delete) animation ──────────────────────
+  const snackOpacity = React.useRef(new Animated.Value(0)).current;
+  const snackTranslate = React.useRef(new Animated.Value(30)).current;
+
+  React.useEffect(() => {
+    if (pendingDelete) {
+      Animated.parallel([
+        Animated.spring(snackTranslate, {
+          toValue: 0,
+          useNativeDriver: true,
+          tension: 80,
+          friction: 10,
+        }),
+        Animated.timing(snackOpacity, {
+          toValue: 1,
+          duration: 180,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    } else {
+      Animated.parallel([
+        Animated.timing(snackTranslate, {
+          toValue: 30,
+          duration: 220,
+          useNativeDriver: true,
+        }),
+        Animated.timing(snackOpacity, {
+          toValue: 0,
+          duration: 200,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }
+  }, [pendingDelete]);
 
   useEffect(() => {
     const unsubscribe = navigation.addListener("focus", () => {
@@ -249,6 +286,12 @@ export default function HomeScreen() {
       <TouchableOpacity
         key={key}
         style={styles.mealCard}
+        onPress={() =>
+          navigation.navigate("Search", {
+            mealKey: key,
+            mealName: meta.name,
+          })
+        }
         onLongPress={() => openMealEdit(key)}
         activeOpacity={0.9}
       >
@@ -304,17 +347,21 @@ export default function HomeScreen() {
         {mealFoods.length > 0 && (
           <View style={styles.foodList}>
             {mealFoods.map((food, idx) => (
-              <View
+              <TouchableOpacity
                 key={food.id}
                 style={[
                   styles.foodRow,
                   idx === mealFoods.length - 1 && { borderBottomWidth: 0 },
                 ]}
+                onPress={() => openEdit(food, key)}
+                activeOpacity={0.7}
               >
                 <View style={styles.foodLeft}>
                   <Text style={styles.foodName}>{food.name}</Text>
                   <Text style={styles.foodDetail}>
-                    {food.amountGrams}{food.servingUnit || "g"} • P:{Math.ceil(food.protein)}g C:{Math.ceil(food.carbs)}g G:
+                    {food.amountGrams}
+                    {food.servingUnit || "g"} • P:{Math.ceil(food.protein)}g C:
+                    {Math.ceil(food.carbs)}g G:
                     {Math.ceil(food.fat)}g
                   </Text>
                 </View>
@@ -345,7 +392,7 @@ export default function HomeScreen() {
                     />
                   </TouchableOpacity>
                 </View>
-              </View>
+              </TouchableOpacity>
             ))}
           </View>
         )}
@@ -359,9 +406,7 @@ export default function HomeScreen() {
         const amt = parseInt(editState.amount) || 0;
         const baseMult = 100 / editState.food.amountGrams;
         return {
-          calories: Math.ceil(
-            (editState.food.calories * baseMult * amt) / 100,
-          ),
+          calories: Math.ceil((editState.food.calories * baseMult * amt) / 100),
           protein: Math.ceil((editState.food.protein * baseMult * amt) / 100),
           carbs: Math.ceil((editState.food.carbs * baseMult * amt) / 100),
           fat: Math.ceil((editState.food.fat * baseMult * amt) / 100),
@@ -706,6 +751,30 @@ export default function HomeScreen() {
         <View style={{ height: insets.bottom + 100 }} />
       </ScrollView>
 
+      {/* ── Undo SnackBar ── */}
+      <Animated.View
+        pointerEvents={pendingDelete ? "auto" : "none"}
+        style={[
+          styles.snackBar,
+          {
+            bottom: insets.bottom + 100,
+            opacity: snackOpacity,
+            transform: [{ translateY: snackTranslate }],
+          },
+        ]}
+      >
+        <Text style={styles.snackText} numberOfLines={1}>
+          🗑️ {pendingDelete?.food.name ?? ""} removido
+        </Text>
+        <TouchableOpacity
+          style={styles.snackUndoBtn}
+          onPress={undoRemoveFood}
+          activeOpacity={0.75}
+        >
+          <Text style={styles.snackUndoText}>Desfazer</Text>
+        </TouchableOpacity>
+      </Animated.View>
+
       {/* Edit Food Modal */}
       <Modal visible={!!editState} transparent animationType="slide">
         <View style={styles.modalOverlay}>
@@ -717,7 +786,11 @@ export default function HomeScreen() {
           <Animated.View
             style={[
               styles.modalSheet,
-              { paddingBottom: insets.bottom + 16, maxHeight: "90%", marginBottom: keyboardPadding },
+              {
+                paddingBottom: insets.bottom + 16,
+                maxHeight: "90%",
+                marginBottom: keyboardPadding,
+              },
             ]}
           >
             <View style={styles.modalHandle} />
@@ -741,7 +814,9 @@ export default function HomeScreen() {
                   maxLength={6}
                   autoFocus
                 />
-                <Text style={styles.gramUnit}>{editState?.food.servingUnit || "gramas"}</Text>
+                <Text style={styles.gramUnit}>
+                  {editState?.food.servingUnit || "gramas"}
+                </Text>
               </View>
 
               {editPreview && (
@@ -814,7 +889,11 @@ export default function HomeScreen() {
           <Animated.View
             style={[
               styles.modalSheet,
-              { paddingBottom: insets.bottom + 16, maxHeight: "90%", marginBottom: keyboardPadding },
+              {
+                paddingBottom: insets.bottom + 16,
+                maxHeight: "90%",
+                marginBottom: keyboardPadding,
+              },
             ]}
           >
             <View style={styles.modalHandle} />
@@ -944,7 +1023,11 @@ export default function HomeScreen() {
           <Animated.View
             style={[
               styles.modalSheet,
-              { paddingBottom: insets.bottom + 16, maxHeight: "90%", marginBottom: keyboardPadding },
+              {
+                paddingBottom: insets.bottom + 16,
+                maxHeight: "90%",
+                marginBottom: keyboardPadding,
+              },
             ]}
           >
             <View style={styles.modalHandle} />
@@ -1585,6 +1668,42 @@ function getStyles(theme: any) {
       alignItems: "center",
       justifyContent: "center",
       backgroundColor: theme.colors.error + "20",
+    },
+    // ── SnackBar ──
+    snackBar: {
+      position: "absolute",
+      left: 16,
+      right: 16,
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: theme.colors.surfaceElevated,
+      borderRadius: theme.borderRadius.m,
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      gap: 10,
+      borderWidth: 1,
+      borderColor: theme.colors.borderLight,
+      shadowColor: "#000",
+      shadowOpacity: 0.25,
+      shadowRadius: 10,
+      elevation: 8,
+    },
+    snackText: {
+      flex: 1,
+      fontSize: 13,
+      fontWeight: "500",
+      color: theme.colors.text,
+    },
+    snackUndoBtn: {
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      backgroundColor: theme.colors.primary,
+      borderRadius: 8,
+    },
+    snackUndoText: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: "#fff",
     },
   });
 }

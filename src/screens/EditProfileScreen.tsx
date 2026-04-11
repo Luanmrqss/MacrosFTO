@@ -1,30 +1,28 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
-  CheckCircle2,
-  Copy,
-  Download,
-  RefreshCw,
-  Upload,
-  Palette,
-  Check
+    Check,
+    CheckCircle2,
+    Copy,
+    Download,
+    RefreshCw,
+    Upload
 } from "lucide-react-native";
 import React, { useEffect, useState } from "react";
+import * as Clipboard from "expo-clipboard";
 import {
-  Clipboard,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
+    KeyboardAvoidingView,
+    Modal,
+    Platform,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useMacros } from "../context/MacrosContext";
 import { useTheme } from "../context/ThemeContext";
-import { theme as legacyTheme } from "../styles/theme";
 import { getLocalDateString } from "../utils/dateUtils";
 type Sex = "male" | "female";
 type ActivityLevel =
@@ -120,7 +118,8 @@ export default function EditProfileScreen() {
   const { theme, themeName, setTheme } = useTheme();
   const insets = useSafeAreaInsets();
   const { setTargets, exportData, importData, showAlert } = useMacros();
-  const { styles, sectionStyles, inputStyles, macroInputStyles } = getStyles(theme);
+  const { styles, sectionStyles, inputStyles, macroInputStyles } =
+    getStyles(theme);
 
   const [profile, setProfile] = useState<ProfileData>(DEFAULT_PROFILE);
   const [proteinRatio, setProteinRatio] = useState("30");
@@ -174,9 +173,9 @@ export default function EditProfileScreen() {
     setCopied(false);
   };
 
-  const handleCopy = () => {
+  const handleCopy = async () => {
     try {
-      Clipboard.setString(backupString);
+      await Clipboard.setStringAsync(backupString);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch (e) {
@@ -597,32 +596,60 @@ export default function EditProfileScreen() {
             Escolha o tema que melhor combina com seu estilo.
           </Text>
           <View style={styles.themeRow}>
-            <TouchableOpacity 
+            <TouchableOpacity
               style={[
                 styles.themeChip,
-                themeName === 'blackBlue' && styles.themeChipActive
+                themeName === "blackBlue" && styles.themeChipActive,
               ]}
-              onPress={() => setTheme('blackBlue')}
+              onPress={() => setTheme("blackBlue")}
             >
-              <View style={[styles.themePreview, { backgroundColor: '#000000' }]}>
-                 <View style={[styles.themePreviewInner, { backgroundColor: '#3B82F6' }]} />
+              <View
+                style={[styles.themePreview, { backgroundColor: "#000000" }]}
+              >
+                <View
+                  style={[
+                    styles.themePreviewInner,
+                    { backgroundColor: "#3B82F6" },
+                  ]}
+                />
               </View>
-              <Text style={[styles.themeChipText, themeName === 'blackBlue' && styles.themeChipTextActive]}>Black Blue</Text>
-              {themeName === 'blackBlue' && <Check size={14} color="#fff" />}
+              <Text
+                style={[
+                  styles.themeChipText,
+                  themeName === "blackBlue" && styles.themeChipTextActive,
+                ]}
+              >
+                Black Blue
+              </Text>
+              {themeName === "blackBlue" && <Check size={14} color="#fff" />}
             </TouchableOpacity>
 
-            <TouchableOpacity 
+            <TouchableOpacity
               style={[
                 styles.themeChip,
-                themeName === 'darkLavender' && styles.themeChipActive
+                themeName === "darkLavender" && styles.themeChipActive,
               ]}
-              onPress={() => setTheme('darkLavender')}
+              onPress={() => setTheme("darkLavender")}
             >
-              <View style={[styles.themePreview, { backgroundColor: '#1A1625' }]}>
-                 <View style={[styles.themePreviewInner, { backgroundColor: '#A78BFA' }]} />
+              <View
+                style={[styles.themePreview, { backgroundColor: "#1A1625" }]}
+              >
+                <View
+                  style={[
+                    styles.themePreviewInner,
+                    { backgroundColor: "#A78BFA" },
+                  ]}
+                />
               </View>
-              <Text style={[styles.themeChipText, themeName === 'darkLavender' && styles.themeChipTextActive]}>Lavender</Text>
-              {themeName === 'darkLavender' && <Check size={14} color="#fff" />}
+              <Text
+                style={[
+                  styles.themeChipText,
+                  themeName === "darkLavender" && styles.themeChipTextActive,
+                ]}
+              >
+                Lavender
+              </Text>
+              {themeName === "darkLavender" && <Check size={14} color="#fff" />}
             </TouchableOpacity>
           </View>
         </SectionCard>
@@ -737,7 +764,6 @@ function SectionCard({
   );
 }
 
-
 interface InputFieldProps {
   label: string;
   placeholder: string;
@@ -777,7 +803,6 @@ function InputField({
     </View>
   );
 }
-
 
 interface MacroRatioInputProps {
   label: string;
@@ -890,7 +915,10 @@ function getStyles(theme: any) {
       borderColor: theme.colors.borderLight,
       marginRight: 12,
     },
-    radioFilled: { borderColor: theme.colors.primary, backgroundColor: theme.colors.primary },
+    radioFilled: {
+      borderColor: theme.colors.primary,
+      backgroundColor: theme.colors.primary,
+    },
     activityLabel: {
       flex: 1,
       fontSize: theme.fontSize.s,
@@ -985,8 +1013,15 @@ function getStyles(theme: any) {
       marginBottom: theme.spacing.m,
       textAlign: "center",
     },
-    macroRatioRow: { flexDirection: "row", gap: 8, marginBottom: theme.spacing.m },
-    inlineAction: { paddingHorizontal: theme.spacing.m, marginBottom: theme.spacing.m },
+    macroRatioRow: {
+      flexDirection: "row",
+      gap: 8,
+      marginBottom: theme.spacing.m,
+    },
+    inlineAction: {
+      paddingHorizontal: theme.spacing.m,
+      marginBottom: theme.spacing.m,
+    },
     saveBtn: {
       backgroundColor: theme.colors.primary,
       padding: theme.spacing.m,
@@ -998,7 +1033,11 @@ function getStyles(theme: any) {
       elevation: 8,
     },
     saveBtnSaved: { backgroundColor: theme.colors.success },
-    saveBtnText: { color: "#fff", fontSize: theme.fontSize.l, fontWeight: "800" },
+    saveBtnText: {
+      color: "#fff",
+      fontSize: theme.fontSize.l,
+      fontWeight: "800",
+    },
     backupActions: { flexDirection: "row", gap: 12 },
     backupBtn: {
       flex: 1,
@@ -1181,7 +1220,12 @@ function getStyles(theme: any) {
       paddingHorizontal: 8,
       width: "100%",
     },
-    input: { fontSize: 22, fontWeight: "800", textAlign: "center", minWidth: 40 },
+    input: {
+      fontSize: 22,
+      fontWeight: "800",
+      textAlign: "center",
+      minWidth: 40,
+    },
     percent: {
       fontSize: 14,
       color: theme.colors.textMuted,
