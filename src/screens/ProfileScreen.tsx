@@ -39,7 +39,7 @@ export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { targets, meals } = useMacros();
+  const { targets, adjustedTargets, exerciseCalories, meals } = useMacros();
   const styles = getStyles(theme);
   const [profile, setProfile] = useState<ProfileData>({
     name: "Usuário",
@@ -93,7 +93,7 @@ export default function ProfileScreen() {
       { calories: 0, protein: 0, carbs: 0, fat: 0 },
     );
 
-  const calProgress = Math.min(eaten.calories / targets.calories, 1);
+  const calProgress = Math.min(eaten.calories / adjustedTargets.calories, 1);
 
   // Weights for graph (last 7 recorded weights)
   const displayHistory = weightHistory.slice(-7);
@@ -288,7 +288,11 @@ export default function ProfileScreen() {
               <Text style={styles.targetValue}>
                 {eaten.calories.toLocaleString()}
               </Text>
-              <Text style={styles.targetUnit}> / {targets.calories} kcal</Text>
+              <Text style={styles.targetUnit}>
+                {" "}
+                / {adjustedTargets.calories} kcal{" "}
+                {exerciseCalories > 0 && `(+${exerciseCalories} ex)`}
+              </Text>
             </View>
           </View>
           <View style={styles.progressBarBg}>
@@ -306,9 +310,18 @@ export default function ProfileScreen() {
           <View style={styles.targetCardHeader}>
             <Text style={styles.targetCardTitle}>Proporção de Macros</Text>
             <Text style={styles.macroRatioText}>
-              {Math.round(((targets.protein * 4) / targets.calories) * 100)}% /{" "}
-              {Math.round(((targets.carbs * 4) / targets.calories) * 100)}% /{" "}
-              {Math.round(((targets.fat * 9) / targets.calories) * 100)}%
+              {Math.round(
+                ((adjustedTargets.protein * 4) / adjustedTargets.calories) * 100,
+              )}
+              % /{" "}
+              {Math.round(
+                ((adjustedTargets.carbs * 4) / adjustedTargets.calories) * 100,
+              )}
+              % /{" "}
+              {Math.round(
+                ((adjustedTargets.fat * 9) / adjustedTargets.calories) * 100,
+              )}
+              %
             </Text>
           </View>
 
@@ -317,7 +330,7 @@ export default function ProfileScreen() {
               style={[
                 styles.multiBarSegment,
                 {
-                  flex: targets.protein * 4,
+                  flex: adjustedTargets.protein * 4,
                   backgroundColor: theme.colors.protein,
                   borderTopLeftRadius: 8,
                   borderBottomLeftRadius: 8,
@@ -328,7 +341,10 @@ export default function ProfileScreen() {
             <View
               style={[
                 styles.multiBarSegment,
-                { flex: targets.carbs * 4, backgroundColor: theme.colors.carbs },
+                {
+                  flex: adjustedTargets.carbs * 4,
+                  backgroundColor: theme.colors.carbs,
+                },
               ]}
             />
             <View style={styles.multiBarGap} />
@@ -336,7 +352,7 @@ export default function ProfileScreen() {
               style={[
                 styles.multiBarSegment,
                 {
-                  flex: targets.fat * 9,
+                  flex: adjustedTargets.fat * 9,
                   backgroundColor: theme.colors.fat,
                   borderTopRightRadius: 8,
                   borderBottomRightRadius: 8,

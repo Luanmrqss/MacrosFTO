@@ -86,7 +86,11 @@ function CaloriesBarChart({
   const { theme } = useTheme();
   const styles = getStyles(theme);
   const displayData = data.slice(-7);
-  const maxVal = Math.max(...displayData.map((d) => d.calories), target, 1);
+  
+  // Calculate net calories (Consumo - Exercícios) for plotting
+  const getNet = (d: DayData) => Math.max(0, d.calories - d.exercises);
+  
+  const maxVal = Math.max(...displayData.map(getNet), target, 1);
   const barW = (CHART_W - (displayData.length - 1) * 6) / displayData.length;
   const targetY = CHART_H - (target / maxVal) * CHART_H;
 
@@ -139,7 +143,8 @@ function CaloriesBarChart({
         {/* Bars */}
         {displayData.map((d, i) => {
           const hasData = d.calories > 0;
-          const barH = hasData ? Math.max((d.calories / maxVal) * CHART_H, 2) : 2;
+          const netCals = getNet(d);
+          const barH = hasData ? Math.max((netCals / maxVal) * CHART_H, 2) : 2;
           const x = i * (barW + 6);
           const y = CHART_H - barH;
           const dayTarget = target + d.exercises;
@@ -634,7 +639,7 @@ export default function StatsScreen() {
                 <View>
                   <Text style={styles.chartCardTitle}>Consumo diário</Text>
                   <Text style={styles.chartCardSub}>
-                    Meta:{" "}
+                    Meta base:{" "}
                     <Text style={{ color: theme.colors.calories }}>
                       {targets.calories} kcal
                     </Text>
