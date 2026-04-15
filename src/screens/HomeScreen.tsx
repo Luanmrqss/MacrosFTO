@@ -1073,6 +1073,8 @@ export default function HomeScreen() {
                   onChangeText={setTempExerciseName}
                   placeholder="Ou digite outra atividade..."
                   placeholderTextColor={theme.colors.textMuted}
+                  autoComplete="off"
+                  textContentType="none"
                 />
               </View>
 
@@ -1085,6 +1087,8 @@ export default function HomeScreen() {
                     value={tempExerciseCals}
                     onChangeText={setTempExerciseCals}
                     maxLength={4}
+                    autoComplete="off"
+                    textContentType="none"
                   />
                   <Text style={styles.gramUnit}>kcal</Text>
                 </View>
