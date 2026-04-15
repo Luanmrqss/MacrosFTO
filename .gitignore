@@ -15,6 +15,7 @@ web-build/
 *.iws
 
 # Native
+*.apk
 .kotlin/
 *.orig.*
 *.jks
