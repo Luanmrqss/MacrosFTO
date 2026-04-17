@@ -60,4 +60,5 @@ app-example
 /android
 
 # Docs and Project Plans
-docs/
+docs/PLAN-*.md
+

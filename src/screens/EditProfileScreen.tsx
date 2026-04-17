@@ -5,11 +5,13 @@ import {
     Copy,
     Download,
     RefreshCw,
+    Trash2,
     Upload
 } from "lucide-react-native";
 import React, { useEffect, useState } from "react";
 import * as Clipboard from "expo-clipboard";
 import {
+    Alert,
     KeyboardAvoidingView,
     Modal,
     Platform,
@@ -654,6 +656,44 @@ export default function EditProfileScreen() {
           </View>
         </SectionCard>
 
+        <SectionCard title="Privacidade">
+          <Text style={styles.macroHint}>
+            Apague permanentemente todos os seus dados armazenados no dispositivo,
+            incluindo perfil, histórico, refeições e configurações.
+          </Text>
+          <TouchableOpacity
+            style={styles.deleteDataBtn}
+            onPress={() =>
+              Alert.alert(
+                "Apagar todos os dados",
+                "Isso irá apagar permanentemente todo o seu histórico, refeições, alimentos personalizados e configurações. Esta ação não pode ser desfeita.",
+                [
+                  { text: "Cancelar", style: "cancel" },
+                  {
+                    text: "Apagar tudo",
+                    style: "destructive",
+                    onPress: async () => {
+                      try {
+                        await AsyncStorage.clear();
+                        showAlert(
+                          "Dados apagados",
+                          "Todos os seus dados foram removidos permanentemente.",
+                          "success",
+                        );
+                      } catch (e) {
+                        showAlert("Erro", "Não foi possível apagar os dados. Tente novamente.", "error");
+                      }
+                    },
+                  },
+                ],
+              )
+            }
+          >
+            <Trash2 size={16} color="#E57373" />
+            <Text style={styles.deleteDataBtnText}>Apagar todos os meus dados</Text>
+          </TouchableOpacity>
+        </SectionCard>
+
         <View style={styles.inlineAction}>
           <TouchableOpacity
             style={[styles.saveBtn, saved && styles.saveBtnSaved]}
@@ -1055,6 +1095,22 @@ function getStyles(theme: any) {
       fontSize: theme.fontSize.s,
       fontWeight: "700",
       color: theme.colors.primary,
+    },
+    deleteDataBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 10,
+      paddingVertical: 13,
+      borderRadius: theme.borderRadius.m,
+      borderWidth: 1,
+      borderColor: "#5C1F1F",
+      backgroundColor: "#1E0E0E",
+    },
+    deleteDataBtnText: {
+      color: "#E57373",
+      fontSize: theme.fontSize.s,
+      fontWeight: "700",
     },
 
     // ── Theme Selector ──

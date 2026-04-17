@@ -3,12 +3,14 @@ import {
   RouteProp,
   useNavigation,
 } from "@react-navigation/native";
+import { CameraView, useCameraPermissions } from "expo-camera";
 import {
   Apple,
   BookOpen,
   Check,
   Droplet,
   Drumstick,
+  Filter,
   FlameKindling,
   Globe,
   Info,
@@ -17,8 +19,8 @@ import {
   Minus,
   Pencil,
   Plus,
-  Filter,
   Salad,
+  ScanBarcode,
   Search,
   Star,
   Tag,
@@ -27,9 +29,7 @@ import {
   Wheat,
   X,
   Zap,
-  ScanBarcode, // changed from ScanLine
 } from "lucide-react-native";
-import { CameraView, useCameraPermissions } from "expo-camera";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -44,7 +44,10 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 import { RootStackParamList } from "../../App";
 import {
   CustomMeal,
@@ -56,8 +59,8 @@ import {
 import { useTheme } from "../context/ThemeContext";
 import { useAnimatedKeyboard } from "../hooks/useAnimatedKeyboard";
 import { FOOD_CATEGORIES, staticFoodDatabase } from "../services/foodDatabase";
-import { getDominantColor } from "../utils/foodUtils";
 import { errorMessage, searchOpenFoodFacts } from "../services/openFoodFacts";
+import { getDominantColor } from "../utils/foodUtils";
 
 type SearchFoodScreenRouteProp = RouteProp<RootStackParamList, "Search">;
 
@@ -162,7 +165,7 @@ export default function SearchFoodScreen({
   const [selectedFood, setSelectedFood] = useState<Food | null>(null);
   const [gramAmount, setGramAmount] = useState("100");
   const [editingFood, setEditingFood] = useState<Food | null>(null);
-  
+
   // ── Scanner State ──
   const [isScanning, setIsScanning] = useState(false);
   const [permission, requestPermission] = useCameraPermissions();
@@ -198,8 +201,8 @@ export default function SearchFoodScreen({
   const [showFilters, setShowFilters] = useState(false);
 
   // Sort mode for local library
-  type SortMode = 'default' | 'alpha' | 'calories' | 'protein';
-  const [sortMode, setSortMode] = useState<SortMode>('default');
+  type SortMode = "default" | "alpha" | "calories" | "protein";
+  const [sortMode, setSortMode] = useState<SortMode>("default");
 
   useEffect(() => {
     if (route?.params?.preSelectedFood) {
@@ -214,7 +217,10 @@ export default function SearchFoodScreen({
       if (query.trim().length >= 3) {
         setIsSearchingApi(true);
         setSearchError(null);
-        const { results, error } = await searchOpenFoodFacts(query, controller.signal);
+        const { results, error } = await searchOpenFoodFacts(
+          query,
+          controller.signal,
+        );
         setApiResults(results);
         if (error) setSearchError(errorMessage(error));
         setIsSearchingApi(false);
@@ -234,7 +240,10 @@ export default function SearchFoodScreen({
     const delayDebounceFn = setTimeout(async () => {
       if (ingFoodSearch.trim().length >= 3) {
         setIsSearchingIngApi(true);
-        const { results } = await searchOpenFoodFacts(ingFoodSearch, controller.signal);
+        const { results } = await searchOpenFoodFacts(
+          ingFoodSearch,
+          controller.signal,
+        );
         setIngApiResults(results);
         setIsSearchingIngApi(false);
       } else {
@@ -262,13 +271,13 @@ export default function SearchFoodScreen({
 
   // Apply sort to local library results
   const sortedFoods = [...filteredFoods].sort((a, b) => {
-    if (sortMode === 'alpha') return a.name.localeCompare(b.name, 'pt-BR');
-    if (sortMode === 'calories') {
+    if (sortMode === "alpha") return a.name.localeCompare(b.name, "pt-BR");
+    if (sortMode === "calories") {
       const aVal = (a.calories * (a.servingSize || 100)) / 100;
       const bVal = (b.calories * (b.servingSize || 100)) / 100;
       return bVal - aVal;
     }
-    if (sortMode === 'protein') {
+    if (sortMode === "protein") {
       const aVal = (a.protein * (a.servingSize || 100)) / 100;
       const bVal = (b.protein * (b.servingSize || 100)) / 100;
       return bVal - aVal;
@@ -282,11 +291,15 @@ export default function SearchFoodScreen({
     const { searchByBarcode } = await import("../services/openFoodFacts");
     const result = await searchByBarcode(data);
     setIsSearchingApi(false);
-    
+
     if (result) {
       openAddFood(result);
     } else {
-      showAlert("Não encontrado", "Este código de barras não foi encontrado no banco de dados.", "warning");
+      showAlert(
+        "Não encontrado",
+        "Este código de barras não foi encontrado no banco de dados.",
+        "warning",
+      );
     }
   };
 
@@ -347,9 +360,15 @@ export default function SearchFoodScreen({
         calories: Math.ceil(
           (selectedFood.calories * (parseFloat(gramAmount) || 0)) / 100,
         ),
-        protein: Math.ceil((selectedFood.protein * (parseFloat(gramAmount) || 0)) / 100),
-        carbs: Math.ceil((selectedFood.carbs * (parseFloat(gramAmount) || 0)) / 100),
-        fat: Math.ceil((selectedFood.fat * (parseFloat(gramAmount) || 0)) / 100),
+        protein: Math.ceil(
+          (selectedFood.protein * (parseFloat(gramAmount) || 0)) / 100,
+        ),
+        carbs: Math.ceil(
+          (selectedFood.carbs * (parseFloat(gramAmount) || 0)) / 100,
+        ),
+        fat: Math.ceil(
+          (selectedFood.fat * (parseFloat(gramAmount) || 0)) / 100,
+        ),
       }
     : null;
 
@@ -374,16 +393,16 @@ export default function SearchFoodScreen({
       return;
     }
     const protein = parseFloat(newFoodProtein) || 0;
-    const carbs   = parseFloat(newFoodCarbs)   || 0;
-    const fat     = parseFloat(newFoodFat)     || 0;
-    const amount  = parseFloat(newFoodBaseAmount) || 100;
-    const ratio   = 100 / amount;
+    const carbs = parseFloat(newFoodCarbs) || 0;
+    const fat = parseFloat(newFoodFat) || 0;
+    const amount = parseFloat(newFoodBaseAmount) || 100;
+    const ratio = 100 / amount;
 
     await addCustomFood({
       name: newFoodName.trim(),
       protein: Math.ceil(protein * ratio),
-      carbs:   Math.ceil(carbs * ratio),
-      fat:     Math.ceil(fat * ratio),
+      carbs: Math.ceil(carbs * ratio),
+      fat: Math.ceil(fat * ratio),
       calories: Math.ceil(calcFromMacros(protein, carbs, fat) * ratio),
       servingSize: amount,
       servingUnit: newFoodBaseUnit,
@@ -556,17 +575,22 @@ export default function SearchFoodScreen({
             <Text style={styles.foodSub}>
               {item.servingSize || 100}
               {item.servingUnit || "g"} •{" "}
-              {Math.ceil((item.calories * (item.servingSize || 100)) / 100)} kcal
+              {Math.ceil((item.calories * (item.servingSize || 100)) / 100)}{" "}
+              kcal
             </Text>
             <View style={styles.macroBadgeRow}>
               <MacroBadge
                 label="P"
-                value={Math.ceil((item.protein * (item.servingSize || 100)) / 100)}
+                value={Math.ceil(
+                  (item.protein * (item.servingSize || 100)) / 100,
+                )}
                 color={theme.colors.protein}
               />
               <MacroBadge
                 label="C"
-                value={Math.ceil((item.carbs * (item.servingSize || 100)) / 100)}
+                value={Math.ceil(
+                  (item.carbs * (item.servingSize || 100)) / 100,
+                )}
                 color={theme.colors.carbs}
               />
               <MacroBadge
@@ -786,44 +810,98 @@ export default function SearchFoodScreen({
                 <X size={16} color={theme.colors.textMuted} strokeWidth={2} />
               </TouchableOpacity>
             ) : (
-              <TouchableOpacity onPress={async () => {
-                if (!permission?.granted) await requestPermission();
-                setIsScanning(true);
-              }}>
-                <ScanBarcode size={18} color={theme.colors.textMuted} strokeWidth={2} />
+              <TouchableOpacity
+                onPress={async () => {
+                  if (!permission?.granted) await requestPermission();
+                  setIsScanning(true);
+                }}
+              >
+                <ScanBarcode
+                  size={18}
+                  color={theme.colors.textMuted}
+                  strokeWidth={2}
+                />
               </TouchableOpacity>
             )}
           </View>
 
           {/* Scanner Modal */}
-          <Modal visible={isScanning} animationType="slide" onRequestClose={() => setIsScanning(false)}>
-            <View style={{flex: 1, backgroundColor: '#000'}}>
-               {permission?.granted ? (
-                 <View style={{flex: 1}}>
-                   <CameraView
-                     style={{...StyleSheet.absoluteFillObject}}
-                     facing="back"
-                     onBarcodeScanned={handleBarcodeScanned}
-                     barcodeScannerSettings={{
-                       barcodeTypes: ["ean13", "ean8", "upc_e", "upc_a"],
-                     }}
-                   />
-                   <SafeAreaView style={{flex: 1, justifyContent: 'space-between', padding: 20}} pointerEvents="box-none">
-                     <TouchableOpacity onPress={() => setIsScanning(false)} style={{alignSelf: 'flex-start', padding: 10, backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 20}}>
-                        <X size={24} color="#FFF" />
-                     </TouchableOpacity>
-                     <View style={{alignSelf: 'center', borderColor: theme.colors.primary, borderWidth: 2, width: 250, height: 150, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.1)'}} pointerEvents="none" />
-                     <View pointerEvents="none" />
-                   </SafeAreaView>
-                 </View>
-               ) : (
-                 <View style={{flex: 1, justifyContent: 'center', alignItems: 'center'}}>
-                    <Text style={{color: '#fff', fontSize: 16}}>Acesso à câmera necessário.</Text>
-                    <TouchableOpacity onPress={requestPermission} style={{marginTop: 20, padding: 15, backgroundColor: theme.colors.primary, borderRadius: 10}}>
-                       <Text style={{color: '#fff', fontWeight: 'bold'}}>Permitir Câmara</Text>
+          <Modal
+            visible={isScanning}
+            animationType="slide"
+            onRequestClose={() => setIsScanning(false)}
+          >
+            <View style={{ flex: 1, backgroundColor: "#000" }}>
+              {permission?.granted ? (
+                <View style={{ flex: 1 }}>
+                  <CameraView
+                    style={{ ...StyleSheet.absoluteFillObject }}
+                    facing="back"
+                    onBarcodeScanned={handleBarcodeScanned}
+                    barcodeScannerSettings={{
+                      barcodeTypes: ["ean13", "ean8", "upc_e", "upc_a"],
+                    }}
+                  />
+                  <SafeAreaView
+                    style={{
+                      flex: 1,
+                      justifyContent: "space-between",
+                      padding: 20,
+                    }}
+                    pointerEvents="box-none"
+                  >
+                    <TouchableOpacity
+                      onPress={() => setIsScanning(false)}
+                      style={{
+                        alignSelf: "flex-start",
+                        padding: 10,
+                        backgroundColor: "rgba(0,0,0,0.5)",
+                        borderRadius: 20,
+                      }}
+                    >
+                      <X size={24} color="#FFF" />
                     </TouchableOpacity>
-                 </View>
-               )}
+                    <View
+                      style={{
+                        alignSelf: "center",
+                        borderColor: theme.colors.primary,
+                        borderWidth: 2,
+                        width: 250,
+                        height: 150,
+                        borderRadius: 10,
+                        backgroundColor: "rgba(255,255,255,0.1)",
+                      }}
+                      pointerEvents="none"
+                    />
+                    <View pointerEvents="none" />
+                  </SafeAreaView>
+                </View>
+              ) : (
+                <View
+                  style={{
+                    flex: 1,
+                    justifyContent: "center",
+                    alignItems: "center",
+                  }}
+                >
+                  <Text style={{ color: "#fff", fontSize: 16 }}>
+                    Acesso à câmera necessário.
+                  </Text>
+                  <TouchableOpacity
+                    onPress={requestPermission}
+                    style={{
+                      marginTop: 20,
+                      padding: 15,
+                      backgroundColor: theme.colors.primary,
+                      borderRadius: 10,
+                    }}
+                  >
+                    <Text style={{ color: "#fff", fontWeight: "bold" }}>
+                      Permitir Câmara
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              )}
             </View>
           </Modal>
 
@@ -891,18 +969,28 @@ export default function SearchFoodScreen({
           {/* Sort Row */}
           {(!query || filteredFoods.length > 0) && showFilters && (
             <View style={styles.sortRow}>
-              {([
-                { id: 'default', label: 'Meus' },
-                { id: 'alpha',   label: 'A-Z' },
-                { id: 'calories', label: 'Kcal' },
-                { id: 'protein',  label: 'Prot' },
-              ] as const).map((s) => (
+              {(
+                [
+                  { id: "default", label: "Meus" },
+                  { id: "alpha", label: "A-Z" },
+                  { id: "calories", label: "Kcal" },
+                  { id: "protein", label: "Prot" },
+                ] as const
+              ).map((s) => (
                 <TouchableOpacity
                   key={s.id}
-                  style={[styles.sortChip, sortMode === s.id && styles.sortChipActive]}
+                  style={[
+                    styles.sortChip,
+                    sortMode === s.id && styles.sortChipActive,
+                  ]}
                   onPress={() => setSortMode(s.id)}
                 >
-                  <Text style={[styles.sortChipText, sortMode === s.id && styles.sortChipTextActive]}>
+                  <Text
+                    style={[
+                      styles.sortChipText,
+                      sortMode === s.id && styles.sortChipTextActive,
+                    ]}
+                  >
                     {s.label}
                   </Text>
                 </TouchableOpacity>
@@ -936,7 +1024,7 @@ export default function SearchFoodScreen({
                 onPress={() => {
                   // Force re-trigger the search effect
                   setSearchError(null);
-                  setQuery((q) => q + ' ');
+                  setQuery((q) => q + " ");
                   setTimeout(() => setQuery((q) => q.trimEnd()), 50);
                 }}
               >
@@ -1044,7 +1132,12 @@ export default function SearchFoodScreen({
             activeOpacity={1}
             onPress={() => setSelectedMealForAdd(null)}
           />
-          <Animated.View style={[styles.modalSheet, { maxHeight: "80%", marginBottom: keyboardPadding }]}>
+          <Animated.View
+            style={[
+              styles.modalSheet,
+              { maxHeight: "80%", marginBottom: keyboardPadding },
+            ]}
+          >
             <View style={styles.modalHandle} />
             <Text style={styles.modalTitle}>{selectedMealForAdd?.name}</Text>
             <Text style={styles.modalSubtitle}>
@@ -1150,25 +1243,49 @@ export default function SearchFoodScreen({
             activeOpacity={1}
             onPress={() => setSelectedFood(null)}
           />
-          <Animated.View style={[styles.modalSheet, { maxHeight: "90%", marginBottom: keyboardPadding }]}>
+          <Animated.View
+            style={[
+              styles.modalSheet,
+              { maxHeight: "90%", marginBottom: keyboardPadding },
+            ]}
+          >
             <View style={styles.modalHandle} />
             <ScrollView
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
             >
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <TextInput 
-                   style={[styles.modalTitle, { flex: 1, marginRight: 10, padding: 0, textAlignVertical: 'top' }]} 
-                   value={selectedFood?.name || ""}
-                   onChangeText={(text) => setSelectedFood(prev => prev ? { ...prev, name: text } : null)}
-                   multiline
+              <View
+                style={{
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                  alignItems: "flex-start",
+                }}
+              >
+                <TextInput
+                  style={[
+                    styles.modalTitle,
+                    {
+                      flex: 1,
+                      marginRight: 10,
+                      padding: 0,
+                      textAlignVertical: "top",
+                    },
+                  ]}
+                  value={selectedFood?.name || ""}
+                  onChangeText={(text) =>
+                    setSelectedFood((prev) =>
+                      prev ? { ...prev, name: text } : null,
+                    )
+                  }
+                  multiline
                 />
-                {selectedFood && !customFoods.some(f => f.id === selectedFood.id) && (
-                   <TouchableOpacity
-                     style={{ padding: 5 }}
-                     onPress={() => toggleFavorite(selectedFood)}
-                   >
-                     <Star
+                {selectedFood &&
+                  !customFoods.some((f) => f.id === selectedFood.id) && (
+                    <TouchableOpacity
+                      style={{ padding: 5 }}
+                      onPress={() => toggleFavorite(selectedFood)}
+                    >
+                      <Star
                         size={22}
                         color={
                           customFoods.some((f) => f.name === selectedFood?.name)
@@ -1180,9 +1297,9 @@ export default function SearchFoodScreen({
                             ? theme.colors.fat
                             : "transparent"
                         }
-                     />
-                   </TouchableOpacity>
-                )}
+                      />
+                    </TouchableOpacity>
+                  )}
               </View>
               <Text style={styles.modalSubtitle}>
                 Adicionar a qual refeição?
@@ -1217,8 +1334,8 @@ export default function SearchFoodScreen({
               </View>
 
               <Text style={styles.modalSubtitle}>
-                {selectedFood?.servingSize 
-                  ? `Porção padrão: ${selectedFood.servingSize}${selectedFood.servingUnit || 'g'}`
+                {selectedFood?.servingSize
+                  ? `Porção padrão: ${selectedFood.servingSize}${selectedFood.servingUnit || "g"}`
                   : "Quantidade desejada"}
               </Text>
               <View style={styles.gramRow}>
@@ -1232,7 +1349,9 @@ export default function SearchFoodScreen({
                   maxLength={6}
                   autoFocus
                 />
-                <Text style={styles.gramUnit}>{selectedFood?.servingUnit || "gramas"}</Text>
+                <Text style={styles.gramUnit}>
+                  {selectedFood?.servingUnit || "gramas"}
+                </Text>
               </View>
 
               {preview && (
@@ -1307,7 +1426,9 @@ export default function SearchFoodScreen({
       {/* ── Modal: Meal Builder ── */}
       <Modal visible={mealBuilderOpen} transparent animationType="slide">
         <View style={styles.mealBuilderOverlay}>
-          <Animated.View style={[styles.mealBuilderSheet, { marginBottom: keyboardPadding }]}>
+          <Animated.View
+            style={[styles.mealBuilderSheet, { marginBottom: keyboardPadding }]}
+          >
             {/* Header */}
             <View style={styles.mealBuilderHeader}>
               <TouchableOpacity
@@ -1546,17 +1667,23 @@ export default function SearchFoodScreen({
                         <View style={styles.macroBadgeRow}>
                           <MacroBadge
                             label="P"
-                            value={Math.ceil((food.protein * (food.servingSize || 100)) / 100)}
+                            value={Math.ceil(
+                              (food.protein * (food.servingSize || 100)) / 100,
+                            )}
                             color={theme.colors.protein}
                           />
                           <MacroBadge
                             label="C"
-                            value={Math.ceil((food.carbs * (food.servingSize || 100)) / 100)}
+                            value={Math.ceil(
+                              (food.carbs * (food.servingSize || 100)) / 100,
+                            )}
                             color={theme.colors.carbs}
                           />
                           <MacroBadge
                             label="G"
-                            value={Math.ceil((food.fat * (food.servingSize || 100)) / 100)}
+                            value={Math.ceil(
+                              (food.fat * (food.servingSize || 100)) / 100,
+                            )}
                             color={theme.colors.fat}
                           />
                         </View>
@@ -1595,12 +1722,14 @@ export default function SearchFoodScreen({
             activeOpacity={1}
             onPress={() => setAddingIngredient(null)}
           />
-          <Animated.View style={[styles.modalSheet, { marginBottom: keyboardPadding }]}>
+          <Animated.View
+            style={[styles.modalSheet, { marginBottom: keyboardPadding }]}
+          >
             <View style={styles.modalHandle} />
             <Text style={styles.modalTitle}>{addingIngredient?.name}</Text>
             <Text style={styles.modalSubtitle}>
-              {addingIngredient?.servingSize 
-                ? `Porção padrão: ${addingIngredient.servingSize}${addingIngredient.servingUnit || 'g'}`
+              {addingIngredient?.servingSize
+                ? `Porção padrão: ${addingIngredient.servingSize}${addingIngredient.servingUnit || "g"}`
                 : "Quantidade desejada"}
             </Text>
             <View style={styles.gramRow}>
@@ -1612,7 +1741,9 @@ export default function SearchFoodScreen({
                 maxLength={6}
                 autoFocus
               />
-              <Text style={styles.gramUnit}>{addingIngredient?.servingUnit || "gramas"}</Text>
+              <Text style={styles.gramUnit}>
+                {addingIngredient?.servingUnit || "gramas"}
+              </Text>
             </View>
             {addingIngredient && (
               <View style={styles.previewRow}>
@@ -1680,7 +1811,9 @@ export default function SearchFoodScreen({
       {/* ── Modal: Food Creator ── */}
       <Modal visible={foodCreatorOpen} transparent animationType="slide">
         <View style={styles.mealBuilderOverlay}>
-          <Animated.View style={[styles.mealBuilderSheet, { marginBottom: keyboardPadding }]}>
+          <Animated.View
+            style={[styles.mealBuilderSheet, { marginBottom: keyboardPadding }]}
+          >
             {/* Header */}
             <View style={styles.mealBuilderHeader}>
               <TouchableOpacity
@@ -1737,55 +1870,85 @@ export default function SearchFoodScreen({
                 </Text>
               </View>
 
-            {/* Name */}
-            <Text style={styles.listSection}>NOME DO ALIMENTO</Text>
-            <View
-              style={[
-                styles.mealNameRow,
-                { marginHorizontal: 0, marginTop: 0 },
-                newFoodNameFocused && { borderColor: theme.colors.primary },
-              ]}
-            >
-              <Tag size={16} color={theme.colors.textMuted} strokeWidth={2} />
-              <TextInput
-                style={styles.mealNameInput}
-                placeholder="Ex: Frango Grelhado"
-                placeholderTextColor={theme.colors.textMuted}
-                value={newFoodName}
-                onChangeText={setNewFoodName}
-              />
-            </View>
-
-            {/* Base Portion for New Food */}
-            <Text style={styles.listSection}>PORÇÃO REFERENTE</Text>
-            <View style={{ flexDirection: "row", gap: 10, marginBottom: 16 }}>
-              <View style={[styles.editInput, { flex: 1, height: 48, justifyContent: 'center' }]}>
+              {/* Name */}
+              <Text style={styles.listSection}>NOME DO ALIMENTO</Text>
+              <View
+                style={[
+                  styles.mealNameRow,
+                  { marginHorizontal: 0, marginTop: 0 },
+                  newFoodNameFocused && { borderColor: theme.colors.primary },
+                ]}
+              >
+                <Tag size={16} color={theme.colors.textMuted} strokeWidth={2} />
                 <TextInput
-                  placeholder="100"
+                  style={styles.mealNameInput}
+                  placeholder="Ex: Frango Grelhado"
                   placeholderTextColor={theme.colors.textMuted}
-                  value={newFoodBaseAmount}
-                  onChangeText={setNewFoodBaseAmount}
-                  keyboardType="numeric"
-                  style={{ color: theme.colors.text, fontSize: 14, fontWeight: '700' }}
+                  value={newFoodName}
+                  onChangeText={setNewFoodName}
                 />
               </View>
-              <View style={{ flexDirection: 'row', backgroundColor: theme.colors.surfaceSelected, borderRadius: 12, padding: 4 }}>
-                {['g', 'ml', 'un'].map(u => (
-                  <TouchableOpacity
-                    key={u}
-                    onPress={() => setNewFoodBaseUnit(u)}
+
+              {/* Base Portion for New Food */}
+              <Text style={styles.listSection}>PORÇÃO REFERENTE</Text>
+              <View style={{ flexDirection: "row", gap: 10, marginBottom: 16 }}>
+                <View
+                  style={[
+                    styles.editInput,
+                    { flex: 1, height: 48, justifyContent: "center" },
+                  ]}
+                >
+                  <TextInput
+                    placeholder="100"
+                    placeholderTextColor={theme.colors.textMuted}
+                    value={newFoodBaseAmount}
+                    onChangeText={setNewFoodBaseAmount}
+                    keyboardType="numeric"
                     style={{
-                      paddingHorizontal: 12,
-                      justifyContent: 'center',
-                      borderRadius: 8,
-                      backgroundColor: newFoodBaseUnit === u ? theme.colors.primary : 'transparent'
+                      color: theme.colors.text,
+                      fontSize: 14,
+                      fontWeight: "700",
                     }}
-                  >
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: newFoodBaseUnit === u ? '#fff' : theme.colors.textMuted }}>{u}</Text>
-                  </TouchableOpacity>
-                ))}
+                  />
+                </View>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    backgroundColor: theme.colors.surfaceSelected,
+                    borderRadius: 12,
+                    padding: 4,
+                  }}
+                >
+                  {["g", "ml", "un"].map((u) => (
+                    <TouchableOpacity
+                      key={u}
+                      onPress={() => setNewFoodBaseUnit(u)}
+                      style={{
+                        paddingHorizontal: 12,
+                        justifyContent: "center",
+                        borderRadius: 8,
+                        backgroundColor:
+                          newFoodBaseUnit === u
+                            ? theme.colors.primary
+                            : "transparent",
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          fontWeight: "700",
+                          color:
+                            newFoodBaseUnit === u
+                              ? "#fff"
+                              : theme.colors.textMuted,
+                        }}
+                      >
+                        {u}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
               </View>
-            </View>
 
               {/* Macros */}
               <Text style={styles.listSection}>MACRONUTRIENTES (100G)</Text>
@@ -1947,7 +2110,14 @@ function EditFoodModal({ food, onClose, onSave }: EditFoodModalProps) {
           onPress={onClose}
         />
         <Animated.View
-          style={[styles.modalSheet, { paddingBottom: 24, maxHeight: "90%", marginBottom: keyboardPadding }]}
+          style={[
+            styles.modalSheet,
+            {
+              paddingBottom: 24,
+              maxHeight: "90%",
+              marginBottom: keyboardPadding,
+            },
+          ]}
         >
           <View style={styles.modalHandle} />
           <ScrollView
@@ -1955,7 +2125,7 @@ function EditFoodModal({ food, onClose, onSave }: EditFoodModalProps) {
             keyboardShouldPersistTaps="handled"
           >
             <Text style={styles.modalTitle}>Editar Alimento</Text>
-            
+
             {/* Porção Reference in Edit */}
             <Text style={styles.listSection}>PORÇÃO REFERENTE</Text>
             <View style={{ flexDirection: "row", gap: 10, marginBottom: 16 }}>
@@ -1964,22 +2134,45 @@ function EditFoodModal({ food, onClose, onSave }: EditFoodModalProps) {
                   value={servingSize}
                   onChangeText={setServingSize}
                   keyboardType="numeric"
-                  style={{ color: theme.colors.text, fontSize: 14, fontWeight: '700' }}
+                  style={{
+                    color: theme.colors.text,
+                    fontSize: 14,
+                    fontWeight: "700",
+                  }}
                 />
               </View>
-              <View style={{ flexDirection: 'row', backgroundColor: theme.colors.surfaceSelected, borderRadius: 12, padding: 4 }}>
-                {['g', 'ml', 'un'].map(u => (
+              <View
+                style={{
+                  flexDirection: "row",
+                  backgroundColor: theme.colors.surfaceSelected,
+                  borderRadius: 12,
+                  padding: 4,
+                }}
+              >
+                {["g", "ml", "un"].map((u) => (
                   <TouchableOpacity
                     key={u}
                     onPress={() => setServingUnit(u)}
                     style={{
                       paddingHorizontal: 12,
-                      justifyContent: 'center',
+                      justifyContent: "center",
                       borderRadius: 8,
-                      backgroundColor: servingUnit === u ? theme.colors.primary : 'transparent'
+                      backgroundColor:
+                        servingUnit === u
+                          ? theme.colors.primary
+                          : "transparent",
                     }}
                   >
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: servingUnit === u ? '#fff' : theme.colors.textMuted }}>{u}</Text>
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        fontWeight: "700",
+                        color:
+                          servingUnit === u ? "#fff" : theme.colors.textMuted,
+                      }}
+                    >
+                      {u}
+                    </Text>
                   </TouchableOpacity>
                 ))}
               </View>
@@ -2644,7 +2837,7 @@ function getStyles(theme: any) {
     },
     // ── Sort Row ──
     sortRow: {
-      flexDirection: 'row',
+      flexDirection: "row",
       gap: 6,
       paddingHorizontal: 4,
       marginBottom: 8,
@@ -2664,32 +2857,32 @@ function getStyles(theme: any) {
     },
     sortChipText: {
       fontSize: 12,
-      fontWeight: '600',
+      fontWeight: "600",
       color: theme.colors.textMuted,
     },
     sortChipTextActive: {
-      color: '#fff',
+      color: "#fff",
     },
     // ── API Error UI ──
     errorBox: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      backgroundColor: theme.colors.error + '15',
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      backgroundColor: theme.colors.error + "15",
       borderRadius: theme.borderRadius.m,
       paddingHorizontal: 14,
       paddingVertical: 10,
       marginHorizontal: 4,
       marginBottom: 8,
       borderWidth: 1,
-      borderColor: theme.colors.error + '40',
+      borderColor: theme.colors.error + "40",
       gap: 8,
     },
     errorText: {
       flex: 1,
       fontSize: 12,
       color: theme.colors.error,
-      fontWeight: '500',
+      fontWeight: "500",
     },
     retryBtn: {
       paddingHorizontal: 12,
@@ -2699,9 +2892,8 @@ function getStyles(theme: any) {
     },
     retryText: {
       fontSize: 12,
-      fontWeight: '700',
-      color: '#fff',
+      fontWeight: "700",
+      color: "#fff",
     },
   });
 }
-

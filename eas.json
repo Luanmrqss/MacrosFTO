@@ -13,7 +13,10 @@
     },
     "production": {
       "node": "22.11.0",
-      "distribution": "store"
+      "distribution": "store",
+      "android": {
+        "buildType": "app-bundle"
+      }
     }
   }
 }
