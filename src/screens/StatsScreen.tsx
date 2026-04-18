@@ -1,27 +1,34 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import {
+  Brain,
   CalendarDays,
   Droplet,
   Flame,
+  FileText,
+  Scale,
   TrendingDown,
   TrendingUp,
   Zap,
-  FileText,
 } from "lucide-react-native";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Dimensions,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
   ScrollView,
   StatusBar,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, {
+  Circle,
   Defs,
   Line,
   LinearGradient,
@@ -32,6 +39,11 @@ import Svg, {
 } from "react-native-svg";
 import { useMacros } from "../context/MacrosContext";
 import { useTheme } from "../context/ThemeContext";
+import {
+  MAX_ADJUSTMENT_CYCLES,
+  useMetabolismEngine,
+} from "../hooks/useMetabolismEngine";
+import { WeightPoint } from "../services/metabolismService";
 import { theme as legacyTheme } from "../styles/theme";
 import { getLocalDateString } from "../utils/dateUtils";
 
@@ -366,12 +378,113 @@ function WeeklyBalanceLine({ data, target }: { data: DayData[]; target: number }
 }
 
 // ─────────────────────────────────────────
+// Weight EMA Chart
+// ─────────────────────────────────────────
+function WeightEMAChart({ points }: { points: WeightPoint[] }) {
+  const { theme } = useTheme();
+  const styles = getStyles(theme);
+
+  if (points.length < 2) {
+    return (
+      <View style={[styles.chartBox, { alignItems: "center", justifyContent: "center" }]}>
+        <Text style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.s }}>
+          Poucas pesagens para exibir gráfico
+        </Text>
+      </View>
+    );
+  }
+
+  const displayPoints = points.slice(-30);
+  const rawWeights = displayPoints.map((p) => p.weight);
+  const emaWeights = displayPoints.map((p) => p.ema ?? p.weight);
+  const allVals = [...rawWeights, ...emaWeights];
+  const minVal = Math.min(...allVals);
+  const maxVal = Math.max(...allVals);
+  const range = Math.max(maxVal - minVal, 0.5);
+  const pad = 8;
+  const plotH = CHART_H - pad * 2;
+  const n = displayPoints.length;
+
+  const toX = (i: number) =>
+    n > 1 ? (i * CHART_W) / (n - 1) : CHART_W / 2;
+  const toY = (v: number) =>
+    pad + plotH - ((v - minVal) / range) * plotH;
+
+  const rawPath = displayPoints
+    .map((p, i) => `${i === 0 ? "M" : "L"} ${toX(i)},${toY(p.weight)}`)
+    .join(" ");
+
+  const emaPath = displayPoints
+    .map((p, i) => `${i === 0 ? "M" : "L"} ${toX(i)},${toY(p.ema ?? p.weight)}`)
+    .join(" ");
+
+  return (
+    <View style={styles.chartBox}>
+      <Svg height={CHART_H + 28} width={CHART_W}>
+        {/* Raw weight — dashed grey */}
+        <Path
+          d={rawPath}
+          fill="none"
+          stroke={theme.colors.textMuted}
+          strokeWidth={1.2}
+          strokeDasharray="4,4"
+          strokeLinecap="round"
+        />
+        {/* EMA curve — solid primary */}
+        <Path
+          d={emaPath}
+          fill="none"
+          stroke={theme.colors.primary}
+          strokeWidth={2.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        {/* Dots on measurement days */}
+        {displayPoints.map((p, i) => (
+          <Circle
+            key={p.date}
+            cx={toX(i)}
+            cy={toY(p.weight)}
+            r={3}
+            fill={theme.colors.textMuted}
+          />
+        ))}
+        {/* X-axis labels: first and last */}
+        {[0, n - 1].map((i) => (
+          <SvgText
+            key={i}
+            x={toX(i)}
+            y={CHART_H + 18}
+            fontSize={9}
+            fontWeight="700"
+            fill={theme.colors.textSecondary}
+            textAnchor={i === 0 ? "start" : "end"}
+          >
+            {displayPoints[i].date.slice(5)}
+          </SvgText>
+        ))}
+      </Svg>
+      <View style={{ flexDirection: "row", gap: 16, marginTop: 8 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <View style={{ width: 16, height: 2, backgroundColor: theme.colors.textMuted }} />
+          <Text style={{ fontSize: 10, color: theme.colors.textMuted }}>Peso real</Text>
+        </View>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <View style={{ width: 16, height: 2, backgroundColor: theme.colors.primary }} />
+          <Text style={{ fontSize: 10, color: theme.colors.textMuted }}>Média móvel (EMA)</Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+// ─────────────────────────────────────────
 // Main Screen
 // ─────────────────────────────────────────
 export default function StatsScreen() {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
-  const { targets } = useMacros();
+  const { targets, setTargets, metabolismEnabled, weightHistory, addWeightEntry } = useMacros();
   const styles = getStyles(theme);
 
   const [period, setPeriod] = useState<Period>("7D");
@@ -379,6 +492,9 @@ export default function StatsScreen() {
   const [historyData, setHistoryData] = useState<DayData[]>([]);
   const [generatingPDF, setGeneratingPDF] = useState(false);
   const [userName, setUserName] = useState("Usuário");
+  // ── Weight entry state ──────────────────────────────────────────
+  const [weightInput, setWeightInput] = useState("");
+  const [weightSaved, setWeightSaved] = useState(false);
 
   useEffect(() => {
     AsyncStorage.getItem('user_profile').then(res => {
@@ -388,6 +504,18 @@ export default function StatsScreen() {
        }
     })
   }, []);
+
+  // ── Build dailyCalories map for TDEE estimation ──────────────────────
+  const dailyCalories = useMemo<Record<string, number>>(() => {
+    const map: Record<string, number> = {};
+    historyData.forEach((d) => {
+      if (d.calories > 0) map[d.dateKey] = d.calories;
+    });
+    return map;
+  }, [historyData]);
+
+  // ── Metabolism engine ──────────────────────────────────────────
+  const metabolism = useMetabolismEngine(dailyCalories, targets.calories);
 
   const handleExportPDF = async () => {
     try {
@@ -500,6 +628,18 @@ export default function StatsScreen() {
     historyData.length > 0
       ? Math.round((activeDaysCount / historyData.length) * 100)
       : 0;
+
+  // ── Weight entry handler ────────────────────────────────────────
+  const handleSaveWeight = async () => {
+    const kg = parseFloat(weightInput.replace(",", "."));
+    if (isNaN(kg) || kg < 20 || kg > 500) return;
+    const today = getLocalDateString();
+    await addWeightEntry(today, kg);
+    await metabolism.addWeightEntry(today, kg);
+    setWeightInput("");
+    setWeightSaved(true);
+    setTimeout(() => setWeightSaved(false), 2000);
+  };
 
   const PERIODS: Period[] = ["7D", "15D", "30D"];
 
@@ -704,9 +844,229 @@ export default function StatsScreen() {
               </View>
               <WeeklyBalanceLine data={historyData} target={targets.calories} />
             </View>
+
+            {/* ── Seção Metabolismo ── */}
+            {metabolismEnabled && (
+              <>
+                <Text style={[styles.sectionTitle, { marginTop: theme.spacing.l }]}>
+                  Metabolismo Adaptativo
+                </Text>
+
+                {/* Check-in banner (pós-snooze) */}
+                {metabolism.shouldShowCheckinBanner && (
+                  <View style={styles.checkinBanner}>
+                    <Brain size={18} color={theme.colors.primary} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.checkinBannerTitle}>Está na hora do check-in!</Text>
+                      <Text style={styles.checkinBannerSub}>
+                        Registre seu peso abaixo para atualizar a análise de metabolismo.
+                      </Text>
+                    </View>
+                  </View>
+                )}
+
+                {/* Weight input card */}
+                <View style={styles.chartCard}>
+                  <View style={styles.chartCardHeader}>
+                    <View>
+                      <Text style={styles.chartCardTitle}>Registrar Peso</Text>
+                      <Text style={styles.chartCardSub}>
+                        {weightHistory.length > 0
+                          ? `Última: ${weightHistory[weightHistory.length - 1].weight} kg em ${weightHistory[weightHistory.length - 1].date.slice(5).replace("-", "/")}`
+                          : "Nenhum registro ainda"}
+                      </Text>
+                    </View>
+                    <Scale size={20} color={theme.colors.primary} strokeWidth={2} />
+                  </View>
+
+                  <View style={styles.weightInputRow}>
+                    <TextInput
+                      style={styles.weightInput}
+                      value={weightInput}
+                      onChangeText={setWeightInput}
+                      keyboardType="decimal-pad"
+                      placeholder="70.5"
+                      placeholderTextColor={theme.colors.textMuted}
+                      maxLength={6}
+                    />
+                    <Text style={styles.weightInputUnit}>kg</Text>
+                    <TouchableOpacity
+                      style={[
+                        styles.weightSaveBtn,
+                        weightSaved && { backgroundColor: theme.colors.success },
+                      ]}
+                      onPress={handleSaveWeight}
+                    >
+                      <Text style={styles.weightSaveBtnText}>
+                        {weightSaved ? "Salvo! ✅" : "Registrar"}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+
+                {/* Status cards */}
+                {metabolism.analysis && (
+                  <>
+                    {/* Eligibility + progress */}
+                    {!metabolism.analysis.isEligible ? (
+                      <View style={styles.metabolismStatusCard}>
+                        <Brain size={20} color={theme.colors.textMuted} />
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.metabolismStatusTitle}>Coletando dados...</Text>
+                          <Text style={styles.metabolismStatusSub}>
+                            {weightHistory.filter(w => {
+                              const cutoff = new Date();
+                              cutoff.setDate(cutoff.getDate() - 30);
+                              return w.date >= cutoff.toISOString().split("T")[0];
+                            }).length}/7 pesagens nos últimos 30 dias
+                          </Text>
+                        </View>
+                      </View>
+                    ) : metabolism.analysis.plateauDetected ? (
+                      <View style={[styles.metabolismStatusCard, { borderColor: theme.colors.calories + '44' }]}>
+                        <Text style={{ fontSize: 20 }}>⚠️</Text>
+                        <View style={{ flex: 1 }}>
+                          <Text style={[styles.metabolismStatusTitle, { color: theme.colors.calories }]}>
+                            Platô detectado
+                          </Text>
+                          <Text style={styles.metabolismStatusSub}>
+                            Veja a sugestão de ajuste abaixo
+                          </Text>
+                        </View>
+                      </View>
+                    ) : (
+                      <View style={[styles.metabolismStatusCard, { borderColor: theme.colors.success + '44' }]}>
+                        <Text style={{ fontSize: 20 }}>🟢</Text>
+                        <View style={{ flex: 1 }}>
+                          <Text style={[styles.metabolismStatusTitle, { color: theme.colors.success }]}>
+                            No caminho certo
+                          </Text>
+                          <Text style={styles.metabolismStatusSub}>
+                            {metabolism.analysis.weightDeltaKg !== null
+                              ? `EMA: ${metabolism.analysis.weightDeltaKg > 0 ? '+' : ''}${metabolism.analysis.weightDeltaKg} kg nas últimas 7 pesagens`
+                              : "Peso estável detectado"}
+                          </Text>
+                        </View>
+                      </View>
+                    )}
+
+                    {/* TDEE estimate */}
+                    {metabolism.analysis.estimatedTDEE && (
+                      <View style={styles.tdeeCard}>
+                        <View style={styles.tdeeRow}>
+                          <Text style={styles.tdeeLabel}>TDEE estimado pelo app</Text>
+                          <Text style={styles.tdeeValue}>
+                            ~{metabolism.analysis.estimatedTDEE.toLocaleString()} kcal
+                          </Text>
+                        </View>
+                        <View style={styles.tdeeRow}>
+                          <Text style={styles.tdeeLabel}>Meta atual</Text>
+                          <Text style={[styles.tdeeValue, { color: theme.colors.textSecondary }]}>
+                            {targets.calories.toLocaleString()} kcal
+                          </Text>
+                        </View>
+                        {metabolism.cycleCount > 0 && (
+                          <View style={styles.tdeeRow}>
+                            <Text style={styles.tdeeLabel}>Ajustes aplicados</Text>
+                            <Text style={[styles.tdeeValue, { color: theme.colors.primary }]}>
+                              {metabolism.cycleCount}/{MAX_ADJUSTMENT_CYCLES}
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+                    )}
+
+                    {/* EMA weight chart */}
+                    {metabolism.analysis.smoothedWeights.length >= 2 && (
+                      <View style={styles.chartCard}>
+                        <View style={styles.chartCardHeader}>
+                          <View>
+                            <Text style={styles.chartCardTitle}>Evolução do Peso</Text>
+                            <Text style={styles.chartCardSub}>Real vs. Média suavizada (EMA)</Text>
+                          </View>
+                        </View>
+                        <WeightEMAChart points={metabolism.analysis.smoothedWeights} />
+                      </View>
+                    )}
+                  </>
+                )}
+              </>
+            )}
           </>
         )}
       </ScrollView>
+
+      {/* ── Modal de Ajuste de Meta ── */}
+      <Modal
+        visible={metabolism.shouldShowModal}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={styles.modalOverlay}
+        >
+          <View style={styles.adjustModalSheet}>
+            <View style={styles.adjustModalIcon}>
+              <Brain size={32} color={theme.colors.primary} />
+            </View>
+            <Text style={styles.adjustModalTitle}>Análise de Metabolismo</Text>
+            <Text style={styles.adjustModalBody}>
+              Seu peso médio ficou estável nas últimas{" "}
+              <Text style={{ color: theme.colors.primary, fontWeight: "700" }}>7 pesagens</Text>.
+              Isso indica que seu corpo adaptou ao consumo atual.
+            </Text>
+
+            <View style={styles.adjustModalStats}>
+              {metabolism.analysis?.estimatedTDEE && (
+                <View style={styles.adjustStatRow}>
+                  <Text style={styles.adjustStatLabel}>TDEE estimado</Text>
+                  <Text style={styles.adjustStatValue}>
+                    ~{metabolism.analysis.estimatedTDEE.toLocaleString()} kcal
+                  </Text>
+                </View>
+              )}
+              <View style={styles.adjustStatRow}>
+                <Text style={styles.adjustStatLabel}>Meta atual</Text>
+                <Text style={styles.adjustStatValue}>{targets.calories.toLocaleString()} kcal</Text>
+              </View>
+              <View style={[styles.adjustStatRow, { borderTopWidth: 1, borderTopColor: theme.colors.borderLight, marginTop: 8, paddingTop: 12 }]}>
+                <Text style={[styles.adjustStatLabel, { color: theme.colors.primary }]}>Meta sugerida</Text>
+                <Text style={[styles.adjustStatValue, { color: theme.colors.primary, fontSize: theme.fontSize.l }]}>
+                  {metabolism.analysis?.suggestedCalories?.toLocaleString()} kcal ▼
+                </Text>
+              </View>
+            </View>
+
+            <Text style={styles.adjustCycleText}>
+              Ajuste {metabolism.cycleCount + 1} de {MAX_ADJUSTMENT_CYCLES}
+            </Text>
+
+            <View style={styles.adjustModalActions}>
+              <TouchableOpacity
+                style={styles.adjustCancelBtn}
+                onPress={metabolism.snoozeAdjustment}
+              >
+                <Text style={styles.adjustCancelText}>Agora Não</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.adjustConfirmBtn}
+                onPress={() =>
+                  metabolism.applyAdjustment(targets.calories, async (newCals) => {
+                    await setTargets({
+                      ...targets,
+                      calories: newCals,
+                    });
+                  })
+                }
+              >
+                <Text style={styles.adjustConfirmText}>Aplicar −150 kcal</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </View>
   );
 }
@@ -931,6 +1291,210 @@ function getStyles(theme: any) {
   balanceBadgeText: {
     fontSize: theme.fontSize.xs,
     fontWeight: "800",
+  },
+
+  // ── Metabolism section ─────────────────────────────────────────
+  checkinBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: theme.colors.primaryGlow,
+    borderWidth: 1,
+    borderColor: theme.colors.primary + '33',
+    borderRadius: theme.borderRadius.m,
+    padding: theme.spacing.m,
+    marginBottom: theme.spacing.m,
+  },
+  checkinBannerTitle: {
+    fontSize: theme.fontSize.s,
+    fontWeight: "700",
+    color: theme.colors.primary,
+  },
+  checkinBannerSub: {
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textSecondary,
+    marginTop: 2,
+  },
+  weightInputRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginTop: 12,
+  },
+  weightInput: {
+    flex: 1,
+    backgroundColor: theme.colors.surfaceElevated,
+    borderRadius: theme.borderRadius.m,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    color: theme.colors.text,
+    fontSize: theme.fontSize.l,
+    fontWeight: "700",
+    borderWidth: 1,
+    borderColor: theme.colors.borderLight,
+    textAlign: "center",
+  },
+  weightInputUnit: {
+    fontSize: theme.fontSize.m,
+    color: theme.colors.textSecondary,
+    fontWeight: "600",
+  },
+  weightSaveBtn: {
+    backgroundColor: theme.colors.primary,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    borderRadius: theme.borderRadius.m,
+  },
+  weightSaveBtnText: {
+    color: "#fff",
+    fontSize: theme.fontSize.s,
+    fontWeight: "700",
+  },
+  metabolismStatusCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.borderRadius.m,
+    borderWidth: 1,
+    borderColor: theme.colors.borderLight,
+    padding: theme.spacing.m,
+    marginBottom: theme.spacing.m,
+  },
+  metabolismStatusTitle: {
+    fontSize: theme.fontSize.m,
+    fontWeight: "700",
+    color: theme.colors.text,
+  },
+  metabolismStatusSub: {
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textSecondary,
+    marginTop: 2,
+  },
+  tdeeCard: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.borderRadius.m,
+    borderWidth: 1,
+    borderColor: theme.colors.borderLight,
+    padding: theme.spacing.m,
+    marginBottom: theme.spacing.m,
+    gap: 8,
+  },
+  tdeeRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  tdeeLabel: {
+    fontSize: theme.fontSize.s,
+    color: theme.colors.textSecondary,
+  },
+  tdeeValue: {
+    fontSize: theme.fontSize.m,
+    fontWeight: "700",
+    color: theme.colors.text,
+  },
+
+  // ── Adjustment Modal ──────────────────────────────────────────
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.75)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: theme.spacing.m,
+  },
+  adjustModalSheet: {
+    width: "100%",
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.borderRadius.xl,
+    padding: theme.spacing.l,
+    borderWidth: 1,
+    borderColor: theme.colors.borderLight,
+    alignItems: "center",
+  },
+  adjustModalIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: theme.colors.primaryGlow,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 16,
+  },
+  adjustModalTitle: {
+    fontSize: theme.fontSize.xl,
+    fontWeight: "800",
+    color: theme.colors.text,
+    marginBottom: 10,
+    textAlign: "center",
+  },
+  adjustModalBody: {
+    fontSize: theme.fontSize.s,
+    color: theme.colors.textSecondary,
+    textAlign: "center",
+    lineHeight: 20,
+    marginBottom: 20,
+  },
+  adjustModalStats: {
+    width: "100%",
+    backgroundColor: theme.colors.surfaceElevated,
+    borderRadius: theme.borderRadius.m,
+    padding: theme.spacing.m,
+    marginBottom: 16,
+    gap: 10,
+  },
+  adjustStatRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  adjustStatLabel: {
+    fontSize: theme.fontSize.s,
+    color: theme.colors.textSecondary,
+  },
+  adjustStatValue: {
+    fontSize: theme.fontSize.m,
+    fontWeight: "700",
+    color: theme.colors.text,
+  },
+  adjustCycleText: {
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textMuted,
+    marginBottom: 20,
+  },
+  adjustModalActions: {
+    flexDirection: "row",
+    gap: 12,
+    width: "100%",
+  },
+  adjustCancelBtn: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: theme.borderRadius.m,
+    borderWidth: 1,
+    borderColor: theme.colors.borderLight,
+    alignItems: "center",
+  },
+  adjustCancelText: {
+    color: theme.colors.textSecondary,
+    fontWeight: "700",
+    fontSize: theme.fontSize.s,
+  },
+  adjustConfirmBtn: {
+    flex: 1.5,
+    paddingVertical: 14,
+    borderRadius: theme.borderRadius.m,
+    backgroundColor: theme.colors.primary,
+    alignItems: "center",
+    shadowColor: theme.colors.primary,
+    shadowOpacity: 0.4,
+    shadowRadius: 10,
+    elevation: 6,
+  },
+  adjustConfirmText: {
+    color: "#fff",
+    fontWeight: "800",
+    fontSize: theme.fontSize.s,
   },
 });
 }

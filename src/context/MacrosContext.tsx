@@ -9,6 +9,7 @@ import React, {
   useState,
 } from "react";
 import CustomAlert, { AlertType } from "../components/CustomAlert";
+import { WeightPoint } from "../services/metabolismService";
 import { getLocalDateString } from "../utils/dateUtils";
 import { generateId } from "../utils/uuid";
 
@@ -133,6 +134,11 @@ interface MacrosContextType {
   currentDate: string;
   setCurrentDate: (date: string) => void;
   adjustedTargets: Targets;
+  // ── Adaptive Metabolism ──────────────────────────────────────────
+  metabolismEnabled: boolean;
+  setMetabolismEnabled: (v: boolean) => Promise<void>;
+  weightHistory: WeightPoint[];
+  addWeightEntry: (date: string, weightKg: number) => Promise<void>;
 }
 
 export const MacrosContext = createContext<MacrosContextType | undefined>(
@@ -186,6 +192,9 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
   const [exercises, setExercises] = useState<ExerciseItem[]>([]);
   const [waterIntake, setWaterIntake] = useState(0);
   const exerciseCalories = exercises.reduce((sum, ex) => sum + ex.calories, 0);
+  // ── Adaptive Metabolism state ────────────────────────────────────
+  const [metabolismEnabled, setMetabolismEnabledState] = useState(false);
+  const [weightHistory, setWeightHistory] = useState<WeightPoint[]>([]);
 
   // ── Undo delete ──────────────────────────────────
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
@@ -297,6 +306,13 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
       } else {
         setWaterIntake(0);
       }
+
+      // ── Adaptive Metabolism ───────────────────────────────────────
+      const metaEnabled = await AsyncStorage.getItem("metabolism_enabled");
+      setMetabolismEnabledState(metaEnabled === "true");
+
+      const weightHist = await AsyncStorage.getItem("weight_history");
+      if (weightHist) setWeightHistory(JSON.parse(weightHist));
     } catch (e) {
       console.error("Failed to load data", e);
     }
@@ -322,6 +338,28 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
     } catch (e) {
       console.error("Failed to save targets", e);
     }
+  };
+
+  const setMetabolismEnabled = async (v: boolean) => {
+    setMetabolismEnabledState(v);
+    try {
+      await AsyncStorage.setItem("metabolism_enabled", v ? "true" : "false");
+    } catch (e) {
+      console.error("Failed to save metabolism_enabled", e);
+    }
+  };
+
+  const addWeightEntry = async (date: string, weightKg: number) => {
+    setWeightHistory((prev) => {
+      const filtered = prev.filter((p) => p.date !== date);
+      const next = [...filtered, { date, weight: weightKg }]
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .slice(-90);
+      AsyncStorage.setItem("weight_history", JSON.stringify(next)).catch(
+        () => {}
+      );
+      return next;
+    });
   };
 
   const updateMealMetadata = async (key: MealKey, info: MealInfo) => {
@@ -671,6 +709,10 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
         addWater,
         setWater,
         addCustomMealToDaily,
+        metabolismEnabled,
+        setMetabolismEnabled,
+        weightHistory,
+        addWeightEntry,
         addNewMeal: async (name, color, icon) => {
           const key = `meal_${generateId()}`;
           const newMeta = { ...mealMetadata, [key]: { name, color, icon } };

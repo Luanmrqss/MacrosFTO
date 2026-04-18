@@ -17,6 +17,7 @@ import {
     Platform,
     ScrollView,
     StyleSheet,
+    Switch,
     Text,
     TextInput,
     TouchableOpacity,
@@ -119,7 +120,7 @@ function calculateMifflinStJeor(profile: ProfileData): number | null {
 export default function EditProfileScreen() {
   const { theme, themeName, setTheme } = useTheme();
   const insets = useSafeAreaInsets();
-  const { setTargets, exportData, importData, showAlert } = useMacros();
+  const { setTargets, exportData, importData, showAlert, metabolismEnabled, setMetabolismEnabled } = useMacros();
   const { styles, sectionStyles, inputStyles, macroInputStyles } =
     getStyles(theme);
 
@@ -557,6 +558,32 @@ export default function EditProfileScreen() {
             numeric
             unit="ml"
           />
+        </SectionCard>
+
+
+        <SectionCard title="🧠 Metabolismo Adaptativo">
+          <View style={styles.metabolismRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.metabolismDesc}>
+                O app cruza suas pesagens com as calorias registradas para
+                aprender seu TDEE real e sugerir ajustes de meta quando
+                detectar platô de peso.
+              </Text>
+              <Text style={[styles.metabolismDesc, { marginTop: 6, color: theme.colors.textMuted }]}>
+                Requer 7 pesagens nos últimos 30 dias. Registre na aba
+                Estatísticas.
+              </Text>
+            </View>
+            <Switch
+              value={metabolismEnabled}
+              onValueChange={setMetabolismEnabled}
+              trackColor={{
+                false: theme.colors.surfaceElevated,
+                true: theme.colors.primary + '88',
+              }}
+              thumbColor={metabolismEnabled ? theme.colors.primary : theme.colors.textMuted}
+            />
+          </View>
         </SectionCard>
 
         <SectionCard title="💾 Segurança & Backup">
@@ -1111,6 +1138,18 @@ function getStyles(theme: any) {
       color: "#E57373",
       fontSize: theme.fontSize.s,
       fontWeight: "700",
+    },
+
+    // ── Adaptive Metabolism ──
+    metabolismRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 16,
+    },
+    metabolismDesc: {
+      fontSize: theme.fontSize.s,
+      color: theme.colors.textSecondary,
+      lineHeight: 20,
     },
 
     // ── Theme Selector ──
