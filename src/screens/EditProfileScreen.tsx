@@ -10,6 +10,7 @@ import {
 } from "lucide-react-native";
 import React, { useEffect, useState } from "react";
 import * as Clipboard from "expo-clipboard";
+import { useNavigation } from "@react-navigation/native";
 import {
     Alert,
     KeyboardAvoidingView,
@@ -120,6 +121,7 @@ function calculateMifflinStJeor(profile: ProfileData): number | null {
 export default function EditProfileScreen() {
   const { theme, themeName, setTheme } = useTheme();
   const insets = useSafeAreaInsets();
+  const navigation = useNavigation();
   const { setTargets, exportData, importData, showAlert, metabolismEnabled, setMetabolismEnabled } = useMacros();
   const { styles, sectionStyles, inputStyles, macroInputStyles } =
     getStyles(theme);
@@ -137,8 +139,12 @@ export default function EditProfileScreen() {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
+    const unsubscribe = navigation.addListener("focus", () => {
+      loadProfile();
+    });
     loadProfile();
-  }, []);
+    return unsubscribe;
+  }, [navigation]);
 
   const loadProfile = async () => {
     try {

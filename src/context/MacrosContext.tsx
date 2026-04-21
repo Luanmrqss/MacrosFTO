@@ -360,6 +360,19 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
       );
       return next;
     });
+
+    try {
+      const storedProfile = await AsyncStorage.getItem("user_profile");
+      if (storedProfile) {
+        const profile = JSON.parse(storedProfile);
+        if (profile.weightKg !== String(weightKg)) {
+          profile.weightKg = String(weightKg);
+          await AsyncStorage.setItem("user_profile", JSON.stringify(profile));
+        }
+      }
+    } catch (e) {
+      console.error("Failed to sync weight with profile", e);
+    }
   };
 
   const updateMealMetadata = async (key: MealKey, info: MealInfo) => {

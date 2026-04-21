@@ -521,11 +521,17 @@ export default function StatsScreen() {
     try {
        setGeneratingPDF(true);
        const { generateWeeklyPDF } = await import("../utils/pdfGenerator");
+       const lw = metabolism.weightHistory.length > 0 ? metabolism.weightHistory[metabolism.weightHistory.length - 1].weight : null;
        await generateWeeklyPDF({
           historyData,
           targets,
           userName,
-          totalPeriodDays: period === "7D" ? 7 : period === "15D" ? 15 : 30
+          totalPeriodDays: period === "7D" ? 7 : period === "15D" ? 15 : 30,
+          consistency,
+          metabolismAnalysis: metabolism.analysis,
+          metabolismEnabled: metabolism.enabled,
+          cycleCount: metabolism.cycleCount,
+          lastWeight: lw,
        });
     } catch (e) {
        console.error("PDF Fail", e);
