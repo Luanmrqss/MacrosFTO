@@ -121,14 +121,6 @@ function MainTabs() {
         }}
       />
       <Tab.Screen
-        name="Stats"
-        component={StatsScreen}
-        options={{
-          tabBarLabel: "Estatísticas",
-          tabBarIcon: ({ color }) => <BarChart3 size={22} color={color} strokeWidth={2} />,
-        }}
-      />
-      <Tab.Screen
         name="Library"
         component={SearchFoodScreen}
         options={{
@@ -136,6 +128,14 @@ function MainTabs() {
           tabBarIcon: ({ color }) => <Library size={22} color={color} strokeWidth={2} />,
         }}
         initialParams={{ mealKey: "breakfast", mealName: "Refeição" }}
+      />
+      <Tab.Screen
+        name="Stats"
+        component={StatsScreen}
+        options={{
+          tabBarLabel: "Estatísticas",
+          tabBarIcon: ({ color }) => <BarChart3 size={22} color={color} strokeWidth={2} />,
+        }}
       />
       <Tab.Screen
         name="ProfileTab"

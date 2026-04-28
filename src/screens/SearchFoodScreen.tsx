@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   NavigationProp,
   RouteProp,
@@ -8,6 +9,8 @@ import {
   Apple,
   BookOpen,
   Check,
+  ChevronRight,
+  Clock,
   Droplet,
   Drumstick,
   Filter,
@@ -139,6 +142,7 @@ export default function SearchFoodScreen({
     customMeals,
     mealMetadata,
     addFoodToMeal,
+    addMultipleFoodsToMeal,
     addCustomMeal,
     updateCustomMeal,
     deleteCustomMeal,
@@ -199,6 +203,18 @@ export default function SearchFoodScreen({
   const [activeCategory, setActiveCategory] = useState("all");
   const [searchError, setSearchError] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
+
+  // ── Copy from previous day state ──
+  interface CopyDayEntry {
+    dateKey: string;
+    label: string;
+    foods: Array<{ name: string; amountGrams: number; calories: number; protein: number; carbs: number; fat: number; servingUnit?: string }>;
+    totalCalories: number;
+  }
+  const [copyDayModalOpen, setCopyDayModalOpen] = useState(false);
+  const [copyDayHistory, setCopyDayHistory] = useState<CopyDayEntry[]>([]);
+  const [copyDayLoading, setCopyDayLoading] = useState(false);
+  const [copyDaySelected, setCopyDaySelected] = useState<CopyDayEntry | null>(null);
 
   // Sort mode for local library
   type SortMode = "default" | "alpha" | "calories" | "protein";
@@ -523,6 +539,80 @@ export default function SearchFoodScreen({
     setIngredients((prev) => prev.filter((_, i) => i !== index));
   };
 
+  // ─────────────────── Copy from previous day ───────────────────
+  const WEEK_LABELS_SHORT = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+
+  const openCopyDayModal = async () => {
+    if (!currentMealKey || isTab) return;
+    setCopyDayModalOpen(true);
+    setCopyDayLoading(true);
+    setCopyDaySelected(null);
+
+    const entries: CopyDayEntry[] = [];
+    const today = new Date();
+
+    for (let i = 1; i <= 14; i++) {
+      const d = new Date(today);
+      d.setDate(d.getDate() - i);
+      const year = d.getFullYear();
+      const month = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      const dateKey = `${year}-${month}-${day}`;
+
+      try {
+        const raw = await AsyncStorage.getItem(`daily_${dateKey}`);
+        if (!raw) continue;
+        const mealsObj = JSON.parse(raw);
+        const mealFoods: any[] = mealsObj[currentMealKey] || [];
+        if (mealFoods.length === 0) continue;
+
+        const foods = mealFoods.map((f: any) => ({
+          name: f.name || f.foodName || "Alimento",
+          amountGrams: f.amountGrams || 100,
+          calories: f.calories || 0,
+          protein: f.protein || 0,
+          carbs: f.carbs || 0,
+          fat: f.fat || 0,
+          servingUnit: f.servingUnit,
+        }));
+
+        const totalCalories = foods.reduce((s, f) => s + f.calories, 0);
+        const weekday = WEEK_LABELS_SHORT[d.getDay()];
+        const label = `${weekday}, ${d.getDate()}/${d.getMonth() + 1}`;
+
+        entries.push({ dateKey, label, foods, totalCalories });
+      } catch {
+        // skip corrupted entries
+      }
+    }
+
+    setCopyDayHistory(entries);
+    setCopyDayLoading(false);
+  };
+
+  const confirmCopyDay = () => {
+    if (!copyDaySelected || !currentMealKey) return;
+
+    // Build the full list first, then add in a single batch to avoid
+    // the closure-stale-state bug that happens with forEach + addFoodToMeal.
+    const items = copyDaySelected.foods.map((f) => ({
+      food: {
+        name: f.name,
+        // The stored values are already per-portion (not per 100g), so convert back.
+        calories: f.amountGrams ? Math.round((f.calories / f.amountGrams) * 100) : f.calories,
+        protein:  f.amountGrams ? Math.round((f.protein  / f.amountGrams) * 100) : f.protein,
+        carbs:    f.amountGrams ? Math.round((f.carbs    / f.amountGrams) * 100) : f.carbs,
+        fat:      f.amountGrams ? Math.round((f.fat      / f.amountGrams) * 100) : f.fat,
+        servingUnit: f.servingUnit,
+      } as import("../context/MacrosContext").Food,
+      amountGrams: f.amountGrams,
+    }));
+
+    addMultipleFoodsToMeal(currentMealKey, items);
+    setCopyDayModalOpen(false);
+    navigation.goBack();
+  };
+
   const ingSearch = ingFoodSearch.toLowerCase();
   const ingFilteredFoods = [
     ...customFoods,
@@ -825,6 +915,19 @@ export default function SearchFoodScreen({
             )}
           </View>
 
+          {/* Copy from previous day button — only shown when adding to a real meal (not Library tab) */}
+          {!isTab && (
+            <TouchableOpacity
+              style={styles.copyDayBtn}
+              onPress={openCopyDayModal}
+              activeOpacity={0.75}
+            >
+              <Clock size={14} color={theme.colors.primary} strokeWidth={2.5} />
+              <Text style={styles.copyDayBtnText}>Copiar de dia anterior</Text>
+              <ChevronRight size={14} color={theme.colors.primary} strokeWidth={2} />
+            </TouchableOpacity>
+          )}
+
           {/* Scanner Modal */}
           <Modal
             visible={isScanning}
@@ -1032,6 +1135,113 @@ export default function SearchFoodScreen({
               </TouchableOpacity>
             </View>
           )}
+
+          {/* ── Copy Day Modal ── */}
+          <Modal
+            visible={copyDayModalOpen}
+            animationType="slide"
+            transparent
+            onRequestClose={() => setCopyDayModalOpen(false)}
+          >
+            <View style={styles.copyModalOverlay}>
+              <TouchableOpacity
+                style={{ flex: 1 }}
+                activeOpacity={1}
+                onPress={() => setCopyDayModalOpen(false)}
+              />
+              <View style={styles.copyModalSheet}>
+                <View style={styles.copyModalHandle} />
+                <Text style={styles.copyModalTitle}>Copiar de dia anterior</Text>
+                <Text style={styles.copyModalSub}>
+                  Selecione um dia para copiar os alimentos dessa refeição
+                </Text>
+
+                {copyDayLoading ? (
+                  <View style={{ alignItems: "center", paddingVertical: 32 }}>
+                    <ActivityIndicator color={theme.colors.primary} />
+                    <Text style={{ color: theme.colors.textMuted, marginTop: 10, fontSize: 13 }}>
+                      Buscando histórico...
+                    </Text>
+                  </View>
+                ) : copyDayHistory.length === 0 ? (
+                  <View style={{ alignItems: "center", paddingVertical: 32 }}>
+                    <Clock size={40} color={theme.colors.borderLight} strokeWidth={1.5} />
+                    <Text style={{ color: theme.colors.textMuted, marginTop: 12, fontSize: 14, textAlign: "center" }}>
+                      Nenhum registro encontrado{"\n"}nos últimos 14 dias para essa refeição.
+                    </Text>
+                  </View>
+                ) : (
+                  <ScrollView
+                    showsVerticalScrollIndicator={false}
+                    style={{ maxHeight: 380 }}
+                    contentContainerStyle={{ paddingBottom: 8 }}
+                  >
+                    {copyDayHistory.map((entry) => {
+                      const isSelected = copyDaySelected?.dateKey === entry.dateKey;
+                      return (
+                        <TouchableOpacity
+                          key={entry.dateKey}
+                          style={[
+                            styles.copyDayEntry,
+                            isSelected && styles.copyDayEntrySelected,
+                          ]}
+                          onPress={() => setCopyDaySelected(isSelected ? null : entry)}
+                          activeOpacity={0.75}
+                        >
+                          <View style={styles.copyDayEntryHeader}>
+                            <View style={styles.copyDayEntryLeft}>
+                              <View style={[
+                                styles.copyDayCheckbox,
+                                isSelected && styles.copyDayCheckboxSelected,
+                              ]}>
+                                {isSelected && <Check size={12} color="#fff" strokeWidth={3} />}
+                              </View>
+                              <Text style={[
+                                styles.copyDayLabel,
+                                isSelected && { color: theme.colors.primary },
+                              ]}>
+                                {entry.label}
+                              </Text>
+                            </View>
+                            <Text style={[
+                              styles.copyDayKcal,
+                              isSelected && { color: theme.colors.primary },
+                            ]}>
+                              {entry.totalCalories} kcal
+                            </Text>
+                          </View>
+                          <View style={styles.copyDayFoodList}>
+                            {entry.foods.map((f, idx) => (
+                              <Text key={idx} style={styles.copyDayFoodItem}>
+                                • {f.name} — {f.amountGrams}{f.servingUnit || "g"}
+                              </Text>
+                            ))}
+                          </View>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
+                )}
+
+                <TouchableOpacity
+                  style={[
+                    styles.copyConfirmBtn,
+                    !copyDaySelected && { opacity: 0.4 },
+                  ]}
+                  onPress={confirmCopyDay}
+                  disabled={!copyDaySelected}
+                  activeOpacity={0.8}
+                >
+                  <Check size={16} color="#fff" strokeWidth={3} />
+                  <Text style={styles.copyConfirmText}>
+                    {copyDaySelected
+                      ? `Copiar ${copyDaySelected.foods.length} item(s)`
+                      : "Selecione um dia"}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </Modal>
 
           <FlatList
             data={[...sortedFoods, ...apiResults]}
@@ -2892,6 +3102,129 @@ function getStyles(theme: any) {
     },
     retryText: {
       fontSize: 12,
+      fontWeight: "700",
+      color: "#fff",
+    },
+    // ── Copy Day Button ──
+    copyDayBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      marginHorizontal: theme.spacing.m,
+      marginBottom: theme.spacing.s,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderRadius: theme.borderRadius.m,
+      backgroundColor: theme.colors.primary + "14",
+      borderWidth: 1,
+      borderColor: theme.colors.primary + "30",
+    },
+    copyDayBtnText: {
+      flex: 1,
+      fontSize: theme.fontSize.s,
+      fontWeight: "600",
+      color: theme.colors.primary,
+    },
+    // ── Copy Day Modal ──
+    copyModalOverlay: {
+      flex: 1,
+      backgroundColor: "rgba(0,0,0,0.55)",
+      justifyContent: "flex-end",
+    },
+    copyModalSheet: {
+      backgroundColor: theme.colors.surface,
+      borderTopLeftRadius: 24,
+      borderTopRightRadius: 24,
+      paddingHorizontal: theme.spacing.l,
+      paddingTop: 12,
+      paddingBottom: 32,
+      maxHeight: "85%",
+    },
+    copyModalHandle: {
+      width: 40,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: theme.colors.borderLight,
+      alignSelf: "center",
+      marginBottom: 16,
+    },
+    copyModalTitle: {
+      fontSize: theme.fontSize.l,
+      fontWeight: "700",
+      color: theme.colors.text,
+      marginBottom: 4,
+    },
+    copyModalSub: {
+      fontSize: theme.fontSize.s,
+      color: theme.colors.textMuted,
+      marginBottom: 16,
+    },
+    copyDayEntry: {
+      backgroundColor: theme.colors.surfaceElevated,
+      borderRadius: theme.borderRadius.m,
+      padding: 12,
+      marginBottom: 8,
+      borderWidth: 1,
+      borderColor: theme.colors.borderLight,
+    },
+    copyDayEntrySelected: {
+      borderColor: theme.colors.primary,
+      backgroundColor: theme.colors.primary + "12",
+    },
+    copyDayEntryHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      marginBottom: 8,
+    },
+    copyDayEntryLeft: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+    },
+    copyDayCheckbox: {
+      width: 20,
+      height: 20,
+      borderRadius: 10,
+      borderWidth: 2,
+      borderColor: theme.colors.borderLight,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    copyDayCheckboxSelected: {
+      backgroundColor: theme.colors.primary,
+      borderColor: theme.colors.primary,
+    },
+    copyDayLabel: {
+      fontSize: theme.fontSize.m,
+      fontWeight: "700",
+      color: theme.colors.text,
+    },
+    copyDayKcal: {
+      fontSize: theme.fontSize.s,
+      fontWeight: "600",
+      color: theme.colors.textMuted,
+    },
+    copyDayFoodList: {
+      gap: 2,
+    },
+    copyDayFoodItem: {
+      fontSize: 12,
+      color: theme.colors.textSecondary,
+      lineHeight: 18,
+    },
+    copyConfirmBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      backgroundColor: theme.colors.primary,
+      borderRadius: theme.borderRadius.m,
+      paddingVertical: 14,
+      marginTop: 16,
+    },
+    copyConfirmText: {
+      fontSize: theme.fontSize.m,
       fontWeight: "700",
       color: "#fff",
     },

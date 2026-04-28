@@ -98,6 +98,7 @@ interface MacrosContextType {
   customFoods: Food[];
   customMeals: CustomMeal[];
   addFoodToMeal: (mealKey: MealKey, food: Food, amountGrams: number) => void;
+  addMultipleFoodsToMeal: (mealKey: MealKey, foods: Array<{ food: Food; amountGrams: number }>) => void;
   removeFoodFromMeal: (mealKey: MealKey, eatenFoodId: string) => void;
   undoRemoveFood: () => void;
   pendingDelete: PendingDelete | null;
@@ -445,6 +446,23 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
     saveData(newMeals);
   };
 
+  const addMultipleFoodsToMeal = (mealKey: MealKey, items: Array<{ food: Food; amountGrams: number }>) => {
+    const newEaten: EatenFood[] = items.map(({ food, amountGrams }) => ({
+      ...food,
+      id: generateId(),
+      amountGrams,
+      calories: Math.ceil((food.calories * amountGrams) / 100),
+      protein:  Math.ceil((food.protein * amountGrams) / 100),
+      carbs:    Math.ceil((food.carbs * amountGrams) / 100),
+      fat:      Math.ceil((food.fat * amountGrams) / 100),
+    }));
+    const newMeals = {
+      ...meals,
+      [mealKey]: [...(meals[mealKey] || []), ...newEaten],
+    };
+    saveData(newMeals);
+  };
+
   const addCustomMealToDaily = (mealKey: MealKey, customMeal: CustomMeal) => {
     const newFoods: EatenFood[] = customMeal.ingredients.map((ing) => ({
       id: generateId(),
@@ -700,6 +718,7 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
         customFoods,
         customMeals,
         addFoodToMeal,
+        addMultipleFoodsToMeal,
         removeFoodFromMeal,
         undoRemoveFood,
         pendingDelete,
