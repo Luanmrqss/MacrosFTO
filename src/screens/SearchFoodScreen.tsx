@@ -547,6 +547,7 @@ export default function SearchFoodScreen({
     setCopyDayModalOpen(true);
     setCopyDayLoading(true);
     setCopyDaySelected(null);
+    setCopyDayHistory([]);
 
     const entries: CopyDayEntry[] = [];
     const today = new Date();
