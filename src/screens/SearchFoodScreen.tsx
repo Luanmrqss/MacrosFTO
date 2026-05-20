@@ -216,6 +216,53 @@ export default function SearchFoodScreen({
   const [copyDayLoading, setCopyDayLoading] = useState(false);
   const [copyDaySelected, setCopyDaySelected] = useState<CopyDayEntry | null>(null);
 
+  // ── Scanner history states ──
+  const [scanHistory, setScanHistory] = useState<Food[]>([]);
+  const [isScannedCardOpen, setIsScannedCardOpen] = useState(false);
+  const [scannedProduct, setScannedProduct] = useState<Food | null>(null);
+  const [isScanningLoading, setIsScanningLoading] = useState(false);
+  const [copyModalTab, setCopyModalTab] = useState<"meals" | "scanned">("meals");
+
+  // Load scanner history on mount
+  useEffect(() => {
+    const loadScanHistory = async () => {
+      try {
+        const stored = await AsyncStorage.getItem("barcode_scan_history");
+        if (stored) {
+          setScanHistory(JSON.parse(stored));
+        }
+      } catch (e) {
+        console.error("Failed to load scan history", e);
+      }
+    };
+    loadScanHistory();
+  }, []);
+
+  const addToScanHistory = async (food: Food) => {
+    try {
+      // Use previous state functional update to ensure we don't use stale scanHistory closure
+      setScanHistory((prevHistory) => {
+        const filtered = prevHistory.filter((item) => item.id !== food.id && item.name !== food.name);
+        const updated = [food, ...filtered].slice(0, 20); // Limit to 20 items
+        AsyncStorage.setItem("barcode_scan_history", JSON.stringify(updated)).catch((err) => {
+          console.error("Failed to save scan history", err);
+        });
+        return updated;
+      });
+    } catch (e) {
+      console.error("Failed to save scan history", e);
+    }
+  };
+
+  const clearScanHistory = async () => {
+    try {
+      setScanHistory([]);
+      await AsyncStorage.removeItem("barcode_scan_history");
+    } catch (e) {
+      console.error("Failed to clear scan history", e);
+    }
+  };
+
   // Sort mode for local library
   type SortMode = "default" | "alpha" | "calories" | "protein";
   const [sortMode, setSortMode] = useState<SortMode>("default");
@@ -302,14 +349,17 @@ export default function SearchFoodScreen({
   });
 
   const handleBarcodeScanned = async ({ data }: { data: string }) => {
-    setIsScanning(false);
-    setIsSearchingApi(true);
+    if (isScannedCardOpen || isScanningLoading) return;
+
+    setIsScanningLoading(true);
     const { searchByBarcode } = await import("../services/openFoodFacts");
     const result = await searchByBarcode(data);
-    setIsSearchingApi(false);
+    setIsScanningLoading(false);
 
     if (result) {
-      openAddFood(result);
+      setScannedProduct(result);
+      setIsScannedCardOpen(true);
+      await addToScanHistory(result);
     } else {
       showAlert(
         "Não encontrado",
@@ -544,6 +594,7 @@ export default function SearchFoodScreen({
 
   const openCopyDayModal = async () => {
     if (!currentMealKey || isTab) return;
+    setCopyModalTab("meals");
     setCopyDayModalOpen(true);
     setCopyDayLoading(true);
     setCopyDaySelected(null);
@@ -933,7 +984,11 @@ export default function SearchFoodScreen({
           <Modal
             visible={isScanning}
             animationType="slide"
-            onRequestClose={() => setIsScanning(false)}
+            onRequestClose={() => {
+              setIsScanning(false);
+              setIsScannedCardOpen(false);
+              setScannedProduct(null);
+            }}
           >
             <View style={{ flex: 1, backgroundColor: "#000" }}>
               {permission?.granted ? (
@@ -955,7 +1010,11 @@ export default function SearchFoodScreen({
                     pointerEvents="box-none"
                   >
                     <TouchableOpacity
-                      onPress={() => setIsScanning(false)}
+                      onPress={() => {
+                        setIsScanning(false);
+                        setIsScannedCardOpen(false);
+                        setScannedProduct(null);
+                      }}
                       style={{
                         alignSelf: "flex-start",
                         padding: 10,
@@ -968,16 +1027,105 @@ export default function SearchFoodScreen({
                     <View
                       style={{
                         alignSelf: "center",
-                        borderColor: theme.colors.primary,
+                        borderColor: isScanningLoading ? theme.colors.secondary : theme.colors.primary,
                         borderWidth: 2,
                         width: 250,
                         height: 150,
                         borderRadius: 10,
                         backgroundColor: "rgba(255,255,255,0.1)",
+                        alignItems: "center",
+                        justifyContent: "center",
                       }}
                       pointerEvents="none"
-                    />
-                    <View pointerEvents="none" />
+                    >
+                      {isScanningLoading && (
+                        <ActivityIndicator size="large" color={theme.colors.secondary} />
+                      )}
+                    </View>
+                    {isScannedCardOpen && scannedProduct ? (
+                      <View style={styles.scannedCard}>
+                        {/* Header details */}
+                        <View style={styles.scannedCardHeader}>
+                          <View style={{ flex: 1, marginRight: 8 }}>
+                            <Text style={styles.scannedFoodName} numberOfLines={1}>
+                              {scannedProduct.name}
+                            </Text>
+                            <Text style={styles.scannedFoodSub}>
+                              {scannedProduct.servingSize || 100}
+                              {scannedProduct.servingUnit || "g"} •{" "}
+                              {scannedProduct.calories} kcal
+                            </Text>
+                          </View>
+                          {/* Toggle Favorite Star */}
+                          <TouchableOpacity
+                            style={styles.scannedFavBtn}
+                            onPress={() => toggleFavorite(scannedProduct)}
+                          >
+                            <Star
+                              size={20}
+                              color={
+                                customFoods.some((f) => f.name === scannedProduct.name)
+                                  ? theme.colors.fat
+                                  : theme.colors.textMuted
+                              }
+                              fill={
+                                customFoods.some((f) => f.name === scannedProduct.name)
+                                  ? theme.colors.fat
+                                  : "transparent"
+                              }
+                            />
+                          </TouchableOpacity>
+                        </View>
+
+                        {/* Macros row */}
+                        <View style={styles.scannedMacrosRow}>
+                          <View style={styles.scannedMacro}>
+                            <Text style={[styles.scannedMacroVal, { color: theme.colors.protein }]}>
+                              {Math.ceil(scannedProduct.protein)}g
+                            </Text>
+                            <Text style={styles.scannedMacroLabel}>Prot</Text>
+                          </View>
+                          <View style={styles.scannedMacro}>
+                            <Text style={[styles.scannedMacroVal, { color: theme.colors.carbs }]}>
+                              {Math.ceil(scannedProduct.carbs)}g
+                            </Text>
+                            <Text style={styles.scannedMacroLabel}>Carb</Text>
+                          </View>
+                          <View style={styles.scannedMacro}>
+                            <Text style={[styles.scannedMacroVal, { color: theme.colors.fat }]}>
+                              {Math.ceil(scannedProduct.fat)}g
+                            </Text>
+                            <Text style={styles.scannedMacroLabel}>Gord</Text>
+                          </View>
+                        </View>
+
+                        {/* Action buttons */}
+                        <View style={styles.scannedActions}>
+                          <TouchableOpacity
+                            style={[styles.scannedActionBtn, styles.scannedCancelBtn]}
+                            onPress={() => {
+                              setIsScannedCardOpen(false);
+                              setScannedProduct(null);
+                            }}
+                          >
+                            <Text style={styles.scannedCancelText}>Scanear Novamente</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            style={[styles.scannedActionBtn, styles.scannedAddBtn]}
+                            onPress={() => {
+                              setIsScanning(false);
+                              setIsScannedCardOpen(false);
+                              openAddFood(scannedProduct);
+                            }}
+                          >
+                            <Plus size={16} color="#fff" strokeWidth={3} />
+                            <Text style={styles.scannedAddText}>Adicionar</Text>
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    ) : (
+                      <View pointerEvents="none" />
+                    )}
                   </SafeAreaView>
                 </View>
               ) : (
@@ -1152,94 +1300,197 @@ export default function SearchFoodScreen({
               />
               <View style={styles.copyModalSheet}>
                 <View style={styles.copyModalHandle} />
-                <Text style={styles.copyModalTitle}>Copiar de dia anterior</Text>
+                <Text style={styles.copyModalTitle}>Copiar e Histórico</Text>
                 <Text style={styles.copyModalSub}>
-                  Selecione um dia para copiar os alimentos dessa refeição
+                  Importe refeições completas ou acesse itens escaneados
                 </Text>
 
-                {copyDayLoading ? (
-                  <View style={{ alignItems: "center", paddingVertical: 32 }}>
-                    <ActivityIndicator color={theme.colors.primary} />
-                    <Text style={{ color: theme.colors.textMuted, marginTop: 10, fontSize: 13 }}>
-                      Buscando histórico...
-                    </Text>
-                  </View>
-                ) : copyDayHistory.length === 0 ? (
-                  <View style={{ alignItems: "center", paddingVertical: 32 }}>
-                    <Clock size={40} color={theme.colors.borderLight} strokeWidth={1.5} />
-                    <Text style={{ color: theme.colors.textMuted, marginTop: 12, fontSize: 14, textAlign: "center" }}>
-                      Nenhum registro encontrado{"\n"}nos últimos 14 dias para essa refeição.
-                    </Text>
-                  </View>
-                ) : (
-                  <ScrollView
-                    showsVerticalScrollIndicator={false}
-                    style={{ maxHeight: 380 }}
-                    contentContainerStyle={{ paddingBottom: 8 }}
+                <View style={styles.copyTabRow}>
+                  <TouchableOpacity
+                    style={[styles.copyTab, copyModalTab === "meals" && styles.copyTabActive]}
+                    onPress={() => setCopyModalTab("meals")}
+                    activeOpacity={0.7}
                   >
-                    {copyDayHistory.map((entry) => {
-                      const isSelected = copyDaySelected?.dateKey === entry.dateKey;
-                      return (
-                        <TouchableOpacity
-                          key={entry.dateKey}
-                          style={[
-                            styles.copyDayEntry,
-                            isSelected && styles.copyDayEntrySelected,
-                          ]}
-                          onPress={() => setCopyDaySelected(isSelected ? null : entry)}
-                          activeOpacity={0.75}
-                        >
-                          <View style={styles.copyDayEntryHeader}>
-                            <View style={styles.copyDayEntryLeft}>
-                              <View style={[
-                                styles.copyDayCheckbox,
-                                isSelected && styles.copyDayCheckboxSelected,
-                              ]}>
-                                {isSelected && <Check size={12} color="#fff" strokeWidth={3} />}
+                    <Text style={[styles.copyTabText, copyModalTab === "meals" && styles.copyTabTextActive]}>
+                      Refeições Anteriores
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.copyTab, copyModalTab === "scanned" && styles.copyTabActive]}
+                    onPress={() => setCopyModalTab("scanned")}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={[styles.copyTabText, copyModalTab === "scanned" && styles.copyTabTextActive]}>
+                      Escaneados ({scanHistory.length})
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                {copyModalTab === "meals" ? (
+                  copyDayLoading ? (
+                    <View style={{ alignItems: "center", paddingVertical: 32 }}>
+                      <ActivityIndicator color={theme.colors.primary} />
+                      <Text style={{ color: theme.colors.textMuted, marginTop: 10, fontSize: 13 }}>
+                        Buscando histórico...
+                      </Text>
+                    </View>
+                  ) : copyDayHistory.length === 0 ? (
+                    <View style={{ alignItems: "center", paddingVertical: 32 }}>
+                      <Clock size={40} color={theme.colors.borderLight} strokeWidth={1.5} />
+                      <Text style={{ color: theme.colors.textMuted, marginTop: 12, fontSize: 14, textAlign: "center" }}>
+                        Nenhum registro encontrado{"\n"}nos últimos 14 dias para essa refeição.
+                      </Text>
+                    </View>
+                  ) : (
+                    <ScrollView
+                      showsVerticalScrollIndicator={false}
+                      style={{ maxHeight: 320 }}
+                      contentContainerStyle={{ paddingBottom: 8 }}
+                    >
+                      {copyDayHistory.map((entry) => {
+                        const isSelected = copyDaySelected?.dateKey === entry.dateKey;
+                        return (
+                          <TouchableOpacity
+                            key={entry.dateKey}
+                            style={[
+                              styles.copyDayEntry,
+                              isSelected && styles.copyDayEntrySelected,
+                            ]}
+                            onPress={() => setCopyDaySelected(isSelected ? null : entry)}
+                            activeOpacity={0.75}
+                          >
+                            <View style={styles.copyDayEntryHeader}>
+                              <View style={styles.copyDayEntryLeft}>
+                                <View style={[
+                                  styles.copyDayCheckbox,
+                                  isSelected && styles.copyDayCheckboxSelected,
+                                ]}>
+                                  {isSelected && <Check size={12} color="#fff" strokeWidth={3} />}
+                                </View>
+                                <Text style={[
+                                  styles.copyDayLabel,
+                                  isSelected && { color: theme.colors.primary },
+                                ]}>
+                                  {entry.label}
+                                </Text>
                               </View>
                               <Text style={[
-                                styles.copyDayLabel,
+                                styles.copyDayKcal,
                                 isSelected && { color: theme.colors.primary },
                               ]}>
-                                {entry.label}
+                                {entry.totalCalories} kcal
                               </Text>
                             </View>
-                            <Text style={[
-                              styles.copyDayKcal,
-                              isSelected && { color: theme.colors.primary },
-                            ]}>
-                              {entry.totalCalories} kcal
-                            </Text>
-                          </View>
-                          <View style={styles.copyDayFoodList}>
-                            {entry.foods.map((f, idx) => (
-                              <Text key={idx} style={styles.copyDayFoodItem}>
-                                • {f.name} — {f.amountGrams}{f.servingUnit || "g"}
-                              </Text>
-                            ))}
-                          </View>
+                            <View style={styles.copyDayFoodList}>
+                              {entry.foods.map((f, idx) => (
+                                <Text key={idx} style={styles.copyDayFoodItem}>
+                                  • {f.name} — {f.amountGrams}{f.servingUnit || "g"}
+                                </Text>
+                              ))}
+                            </View>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </ScrollView>
+                  )
+                ) : (
+                  <View style={{ flex: 1, minHeight: 250, maxHeight: 320 }}>
+                    {scanHistory.length === 0 ? (
+                      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: 40 }}>
+                        <ScanBarcode size={40} color={theme.colors.borderLight} strokeWidth={1.5} />
+                        <Text style={{ color: theme.colors.textMuted, marginTop: 12, fontSize: 14, textAlign: "center" }}>
+                          Nenhum alimento escaneado recentemente.
+                        </Text>
+                      </View>
+                    ) : (
+                      <>
+                        <TouchableOpacity
+                          style={styles.clearHistoryBtn}
+                          onPress={() => {
+                            showAlert(
+                              "Limpar Histórico",
+                              "Deseja limpar todo o histórico de escaneamento?",
+                              "confirm",
+                              [
+                                { text: "Cancelar", style: "cancel" },
+                                { text: "Limpar", style: "destructive", onPress: clearScanHistory },
+                              ]
+                            );
+                          }}
+                          activeOpacity={0.7}
+                        >
+                          <Trash2 size={13} color={theme.colors.error} />
+                          <Text style={styles.clearHistoryText}>Limpar Tudo</Text>
                         </TouchableOpacity>
-                      );
-                    })}
-                  </ScrollView>
+                        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 8 }}>
+                          {scanHistory.map((item, idx) => {
+                            const isFav = customFoods.some((f) => f.name === item.name);
+                            return (
+                              <View key={`${item.id}-${idx}`} style={styles.historyItemRow}>
+                                <TouchableOpacity
+                                  style={{ flex: 1, marginRight: 8 }}
+                                  onPress={() => {
+                                    setCopyDayModalOpen(false);
+                                    openAddFood(item);
+                                  }}
+                                >
+                                  <Text style={styles.historyItemName} numberOfLines={1}>
+                                    {item.name}
+                                  </Text>
+                                  <Text style={styles.historyItemSub}>
+                                    {item.servingSize || 100}{item.servingUnit || "g"} • {item.calories} kcal
+                                  </Text>
+                                </TouchableOpacity>
+                                <View style={{ flexDirection: "row", gap: 14, alignItems: "center" }}>
+                                  <TouchableOpacity onPress={() => toggleFavorite(item)} style={{ padding: 4 }}>
+                                    <Star
+                                      size={18}
+                                      color={isFav ? theme.colors.fat : theme.colors.textMuted}
+                                      fill={isFav ? theme.colors.fat : "transparent"}
+                                    />
+                                  </TouchableOpacity>
+                                  <TouchableOpacity
+                                    onPress={async () => {
+                                      setScanHistory((prevHistory) => {
+                                        const updated = prevHistory.filter((_, i) => i !== idx);
+                                        AsyncStorage.setItem("barcode_scan_history", JSON.stringify(updated)).catch((err) => {
+                                          console.error("Failed to update scan history", err);
+                                        });
+                                        return updated;
+                                      });
+                                    }}
+                                    style={{ padding: 4 }}
+                                  >
+                                    <X size={18} color={theme.colors.textMuted} />
+                                  </TouchableOpacity>
+                                </View>
+                              </View>
+                            );
+                          })}
+                        </ScrollView>
+                      </>
+                    )}
+                  </View>
                 )}
 
-                <TouchableOpacity
-                  style={[
-                    styles.copyConfirmBtn,
-                    !copyDaySelected && { opacity: 0.4 },
-                  ]}
-                  onPress={confirmCopyDay}
-                  disabled={!copyDaySelected}
-                  activeOpacity={0.8}
-                >
-                  <Check size={16} color="#fff" strokeWidth={3} />
-                  <Text style={styles.copyConfirmText}>
-                    {copyDaySelected
-                      ? `Copiar ${copyDaySelected.foods.length} item(s)`
-                      : "Selecione um dia"}
-                  </Text>
-                </TouchableOpacity>
+                {copyModalTab === "meals" && (
+                  <TouchableOpacity
+                    style={[
+                      styles.copyConfirmBtn,
+                      !copyDaySelected && { opacity: 0.4 },
+                    ]}
+                    onPress={confirmCopyDay}
+                    disabled={!copyDaySelected}
+                    activeOpacity={0.8}
+                  >
+                    <Check size={16} color="#fff" strokeWidth={3} />
+                    <Text style={styles.copyConfirmText}>
+                      {copyDaySelected
+                        ? `Copiar ${copyDaySelected.foods.length} item(s)`
+                        : "Selecione um dia"}
+                    </Text>
+                  </TouchableOpacity>
+                )}
               </View>
             </View>
           </Modal>
@@ -1256,6 +1507,40 @@ export default function SearchFoodScreen({
             showsVerticalScrollIndicator={false}
             ListHeaderComponent={() => (
               <>
+                {query === "" && activeCategory === "all" && scanHistory.length > 0 && (
+                  <View style={styles.recentScansContainer}>
+                    <Text style={styles.listSection}>ESCANEADOS RECENTEMENTE</Text>
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={styles.recentScansList}
+                    >
+                      {scanHistory.map((item, idx) => {
+                        const dominantColor = getDominantColor(item);
+                        return (
+                          <TouchableOpacity
+                            key={`${item.id}-inline-${idx}`}
+                            style={[styles.recentScanCard, { borderLeftColor: dominantColor, borderLeftWidth: 3 }]}
+                            onPress={() => openAddFood(item)}
+                            activeOpacity={0.8}
+                          >
+                            <View style={{ flex: 1, marginRight: 8 }}>
+                              <Text style={styles.recentScanName} numberOfLines={1}>
+                                {item.name}
+                              </Text>
+                              <Text style={styles.recentScanKcal}>
+                                {item.calories} kcal
+                              </Text>
+                            </View>
+                            <View style={styles.recentScanAddIcon}>
+                              <Plus size={14} color={theme.colors.primary} strokeWidth={2.5} />
+                            </View>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </ScrollView>
+                  </View>
+                )}
                 {filteredFoods.length > 0 && (
                   <Text style={styles.listSection}>BIBLIOTECA LOCAL</Text>
                 )}
@@ -3228,6 +3513,195 @@ function getStyles(theme: any) {
       fontSize: theme.fontSize.m,
       fontWeight: "700",
       color: "#fff",
+    },
+    scannedCard: {
+      backgroundColor: theme.colors.surface,
+      borderRadius: theme.borderRadius.m,
+      padding: 16,
+      borderWidth: 1,
+      borderColor: theme.colors.borderLight,
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.3,
+      shadowRadius: 10,
+      elevation: 5,
+      width: "100%",
+    },
+    scannedCardHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      marginBottom: 12,
+    },
+    scannedFoodName: {
+      fontSize: theme.fontSize.m,
+      fontWeight: "700",
+      color: theme.colors.text,
+    },
+    scannedFoodSub: {
+      fontSize: theme.fontSize.s,
+      color: theme.colors.textMuted,
+      marginTop: 2,
+    },
+    scannedFavBtn: {
+      padding: 8,
+      backgroundColor: theme.colors.surfaceElevated,
+      borderRadius: 20,
+    },
+    scannedMacrosRow: {
+      flexDirection: "row",
+      justifyContent: "space-around",
+      backgroundColor: theme.colors.surfaceElevated,
+      borderRadius: theme.borderRadius.s,
+      paddingVertical: 10,
+      marginBottom: 16,
+    },
+    scannedMacro: {
+      alignItems: "center",
+    },
+    scannedMacroVal: {
+      fontSize: theme.fontSize.m,
+      fontWeight: "700",
+    },
+    scannedMacroLabel: {
+      fontSize: 10,
+      color: theme.colors.textMuted,
+      marginTop: 2,
+    },
+    scannedActions: {
+      flexDirection: "row",
+      gap: 10,
+    },
+    scannedActionBtn: {
+      flex: 1,
+      paddingVertical: 12,
+      borderRadius: theme.borderRadius.s,
+      alignItems: "center",
+      justifyContent: "center",
+      flexDirection: "row",
+      gap: 6,
+    },
+    scannedCancelBtn: {
+      backgroundColor: theme.colors.surfaceElevated,
+      borderWidth: 1,
+      borderColor: theme.colors.borderLight,
+    },
+    scannedCancelText: {
+      color: theme.colors.textSecondary,
+      fontWeight: "600",
+      fontSize: 13,
+    },
+    scannedAddBtn: {
+      backgroundColor: theme.colors.primary,
+    },
+    scannedAddText: {
+      color: "#fff",
+      fontWeight: "700",
+      fontSize: 13,
+    },
+    copyTabRow: {
+      flexDirection: "row",
+      backgroundColor: theme.colors.surfaceElevated,
+      borderRadius: theme.borderRadius.s,
+      padding: 4,
+      marginBottom: 16,
+    },
+    copyTab: {
+      flex: 1,
+      paddingVertical: 8,
+      alignItems: "center",
+      borderRadius: theme.borderRadius.s - 2,
+    },
+    copyTabActive: {
+      backgroundColor: theme.colors.surface,
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.2,
+      shadowRadius: 2,
+      elevation: 2,
+    },
+    copyTabText: {
+      fontSize: theme.fontSize.s,
+      fontWeight: "600",
+      color: theme.colors.textMuted,
+    },
+    copyTabTextActive: {
+      color: theme.colors.primary,
+      fontWeight: "700",
+    },
+    clearHistoryBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "flex-end",
+      gap: 6,
+      alignSelf: "flex-end",
+      marginBottom: 10,
+      paddingVertical: 4,
+      paddingHorizontal: 8,
+    },
+    clearHistoryText: {
+      fontSize: 11,
+      fontWeight: "600",
+      color: theme.colors.error,
+    },
+    historyItemRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingVertical: 12,
+      paddingHorizontal: 14,
+      backgroundColor: theme.colors.surfaceElevated,
+      borderRadius: theme.borderRadius.s,
+      marginBottom: 8,
+      borderWidth: 1,
+      borderColor: theme.colors.borderLight,
+    },
+    historyItemName: {
+      fontSize: theme.fontSize.s,
+      fontWeight: "700",
+      color: theme.colors.text,
+      marginBottom: 2,
+    },
+    historyItemSub: {
+      fontSize: 11,
+      color: theme.colors.textMuted,
+    },
+    recentScansContainer: {
+      marginBottom: 16,
+    },
+    recentScansList: {
+      paddingVertical: 4,
+      gap: 10,
+      paddingRight: 20,
+    },
+    recentScanCard: {
+      backgroundColor: theme.colors.surfaceElevated,
+      borderRadius: theme.borderRadius.s,
+      padding: 10,
+      width: 160,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      borderWidth: 1,
+      borderColor: theme.colors.borderLight,
+    },
+    recentScanName: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: theme.colors.text,
+      marginBottom: 2,
+    },
+    recentScanKcal: {
+      fontSize: 10,
+      color: theme.colors.textMuted,
+    },
+    recentScanAddIcon: {
+      width: 22,
+      height: 22,
+      borderRadius: 11,
+      backgroundColor: theme.colors.primary + "15",
+      alignItems: "center",
+      justifyContent: "center",
     },
   });
 }

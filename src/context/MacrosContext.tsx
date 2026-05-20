@@ -320,16 +320,16 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
     setIsLoading(false);
   };
 
-  const saveData = async (newMeals: Meals) => {
-    setMeals(newMeals);
-    try {
-      await AsyncStorage.setItem(
-        `daily_${currentDate}`,
-        JSON.stringify(newMeals),
+  // Reads the latest meals value and persists — avoids stale-closure bugs
+  // when multiple updates happen in the same render cycle.
+  const saveMealsFn = (updater: (prev: Meals) => Meals) => {
+    setMeals((prev) => {
+      const next = updater(prev);
+      AsyncStorage.setItem(`daily_${currentDate}`, JSON.stringify(next)).catch(
+        (e) => console.error("Failed to save data", e),
       );
-    } catch (e) {
-      console.error("Failed to save data", e);
-    }
+      return next;
+    });
   };
 
   const setTargets = async (newTargets: Targets) => {
@@ -439,11 +439,10 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
       fat:      Math.ceil((food.fat * amountGrams) / 100),
     };
 
-    const newMeals = {
-      ...meals,
-      [mealKey]: [...meals[mealKey], eatenFood],
-    };
-    saveData(newMeals);
+    saveMealsFn((prev) => ({
+      ...prev,
+      [mealKey]: [...(prev[mealKey] || []), eatenFood],
+    }));
   };
 
   const addMultipleFoodsToMeal = (mealKey: MealKey, items: Array<{ food: Food; amountGrams: number }>) => {
@@ -456,11 +455,11 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
       carbs:    Math.ceil((food.carbs * amountGrams) / 100),
       fat:      Math.ceil((food.fat * amountGrams) / 100),
     }));
-    const newMeals = {
-      ...meals,
-      [mealKey]: [...(meals[mealKey] || []), ...newEaten],
-    };
-    saveData(newMeals);
+    // Use functional updater to guarantee we always append to the latest meals state
+    saveMealsFn((prev) => ({
+      ...prev,
+      [mealKey]: [...(prev[mealKey] || []), ...newEaten],
+    }));
   };
 
   const addCustomMealToDaily = (mealKey: MealKey, customMeal: CustomMeal) => {
@@ -473,24 +472,21 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
       carbs:    Math.ceil((ing.carbsPer100 * ing.amountGrams) / 100),
       fat:      Math.ceil((ing.fatPer100 * ing.amountGrams) / 100),
     }));
-
-    const newMeals = {
-      ...meals,
-      [mealKey]: [...meals[mealKey], ...newFoods],
-    };
-    saveData(newMeals);
+    saveMealsFn((prev) => ({
+      ...prev,
+      [mealKey]: [...(prev[mealKey] || []), ...newFoods],
+    }));
   };
 
   const removeFoodFromMeal = (mealKey: MealKey, eatenFoodId: string) => {
+    // Read the current value to find the food before the functional update
     const foodToDelete = meals[mealKey]?.find((f) => f.id === eatenFoodId);
     if (!foodToDelete) return;
 
-    const newMeals = {
-      ...meals,
-      [mealKey]: meals[mealKey].filter((f) => f.id !== eatenFoodId),
-    };
-    // Save to storage immediately (safe even with undo — undo will re-save)
-    saveData(newMeals);
+    saveMealsFn((prev) => ({
+      ...prev,
+      [mealKey]: (prev[mealKey] || []).filter((f) => f.id !== eatenFoodId),
+    }));
 
     // Cancel any previous pending delete before starting a new one
     if (pendingDeleteTimer.current) clearTimeout(pendingDeleteTimer.current);
@@ -507,15 +503,11 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
     clearTimeout(pendingDeleteTimer.current);
     pendingDeleteTimer.current = null;
 
-    // Re-add the food to its meal and persist
-    const restoredMeals = {
-      ...meals,
-      [pendingDelete.mealKey]: [
-        ...(meals[pendingDelete.mealKey] || []),
-        pendingDelete.food,
-      ],
-    };
-    saveData(restoredMeals);
+    const { mealKey, food } = pendingDelete;
+    saveMealsFn((prev) => ({
+      ...prev,
+      [mealKey]: [...(prev[mealKey] || []), food],
+    }));
     setPendingDelete(null);
   };
 
@@ -524,12 +516,11 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
     eatenFoodId: string,
     newAmountGrams: number,
   ) => {
-    const newMeals = {
-      ...meals,
-      [mealKey]: meals[mealKey].map((f) => {
+    saveMealsFn((prev) => ({
+      ...prev,
+      [mealKey]: (prev[mealKey] || []).map((f) => {
         if (f.id === eatenFoodId) {
           const ratio = newAmountGrams / f.amountGrams;
-
           return {
             ...f,
             amountGrams: newAmountGrams,
@@ -541,8 +532,7 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
         }
         return f;
       }),
-    };
-    saveData(newMeals);
+    }));
   };
 
   const addCustomFood = async (food: Omit<Food, "id">) => {

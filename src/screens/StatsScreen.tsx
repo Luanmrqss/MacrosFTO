@@ -57,6 +57,9 @@ interface DayData {
   dateKey: string; // YYYY-MM-DD
   label: string; // "Seg", "17/3", etc.
   calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
   water: number;
   exercises: number;
   mealsDetail?: any[];
@@ -490,8 +493,10 @@ export default function StatsScreen() {
   const [period, setPeriod] = useState<Period>("7D");
   const [loading, setLoading] = useState(true);
   const [historyData, setHistoryData] = useState<DayData[]>([]);
+  const [fullDailyCalories, setFullDailyCalories] = useState<Record<string, number>>({});
   const [generatingPDF, setGeneratingPDF] = useState(false);
   const [userName, setUserName] = useState("Usuário");
+  const [profile, setProfile] = useState<any>(null);
   // ── Weight entry state ──────────────────────────────────────────
   const [weightInput, setWeightInput] = useState("");
   const [weightSaved, setWeightSaved] = useState(false);
@@ -499,23 +504,45 @@ export default function StatsScreen() {
   useEffect(() => {
     AsyncStorage.getItem('user_profile').then(res => {
        if (res) {
-          const profile = JSON.parse(res);
-          if (profile.name) setUserName(profile.name);
+          const parsed = JSON.parse(res);
+          setProfile(parsed);
+          if (parsed.name) setUserName(parsed.name);
        }
     })
   }, []);
 
-  // ── Build dailyCalories map for TDEE estimation ──────────────────────
-  const dailyCalories = useMemo<Record<string, number>>(() => {
-    const map: Record<string, number> = {};
-    historyData.forEach((d) => {
-      if (d.calories > 0) map[d.dateKey] = d.calories;
-    });
-    return map;
-  }, [historyData]);
-
   // ── Metabolism engine ──────────────────────────────────────────
-  const metabolism = useMetabolismEngine(dailyCalories, targets.calories);
+  const metabolism = useMetabolismEngine(fullDailyCalories, targets.calories);
+
+  const maintenanceCalories = useMemo(() => {
+    if (metabolismEnabled && metabolism.analysis?.estimatedTDEE) {
+      return metabolism.analysis.estimatedTDEE;
+    }
+
+    if (profile) {
+      const weight = parseFloat(profile.weightKg);
+      const height = parseFloat(profile.heightCm);
+      const age = parseInt(profile.age);
+      if (weight && height && age) {
+        const bmr =
+          profile.sex === "male"
+            ? 10 * weight + 6.25 * height - 5 * age + 5
+            : 10 * weight + 6.25 * height - 5 * age - 161;
+
+        const factors: Record<string, number> = {
+          sedentary: 1.2,
+          light: 1.375,
+          moderate: 1.55,
+          active: 1.725,
+          veryActive: 1.9,
+        };
+        const factor = factors[profile.activityLevel] || 1.55;
+        return Math.ceil(bmr * factor);
+      }
+    }
+
+    return targets.calories;
+  }, [profile, metabolismEnabled, metabolism.analysis?.estimatedTDEE, targets.calories]);
 
   const handleExportPDF = async () => {
     try {
@@ -525,6 +552,7 @@ export default function StatsScreen() {
        await generateWeeklyPDF({
           historyData,
           targets,
+          maintenanceCalories,
           userName,
           totalPeriodDays: period === "7D" ? 7 : period === "15D" ? 15 : 30,
           consistency,
@@ -543,7 +571,8 @@ export default function StatsScreen() {
   // ── Load historical data ──────────────────
   const loadHistory = useCallback(async (p: Period) => {
     setLoading(true);
-    const dates = buildDateRange(p);
+    // Sempre carrega 30 dias internamente para a Engine Metabólica funcionar
+    const dates = buildDateRange("30D");
 
     const results: DayData[] = await Promise.all(
       dates.map(async (date) => {
@@ -551,6 +580,9 @@ export default function StatsScreen() {
         try {
           const raw = await AsyncStorage.getItem(`daily_${key}`);
           let calories = 0;
+          let protein = 0;
+          let carbs = 0;
+          let fat = 0;
           let mealsDetail: any[] = [];
           if (raw) {
             const mealsObj = JSON.parse(raw);
@@ -559,12 +591,23 @@ export default function StatsScreen() {
               if (foods && foods.length > 0) {
                  mealsDetail.push({
                    mealKey,
-                   foods: foods.map(f => ({ name: f.name || f.foodName, amountGrams: f.amountGrams, calories: Math.ceil((f.calories || f.caloriesPer100 || 0) * (f.amountGrams / 100)) }))
+                   foods: foods.map(f => ({ 
+                     name: f.name || f.foodName, 
+                     amountGrams: f.amountGrams, 
+                     calories: Math.ceil((f.calories || f.caloriesPer100 || 0) * (f.amountGrams / 100)),
+                     protein: Math.round(((f.protein || f.proteinPer100 || 0) * f.amountGrams) / 100),
+                     carbs: Math.round(((f.carbs || f.carbsPer100 || 0) * f.amountGrams) / 100),
+                     fat: Math.round(((f.fat || f.fatPer100 || 0) * f.amountGrams) / 100)
+                   }))
                  });
               }
               foods.forEach((f: any) => {
-                const cals = f.calories !== undefined ? f.calories : Math.ceil((f.caloriesPer100 || 0) * (f.amountGrams / 100));
+                const amount = f.amountGrams || 0;
+                const cals = f.calories !== undefined ? f.calories : Math.ceil((f.caloriesPer100 || 0) * (amount / 100));
                 calories += cals;
+                protein += Math.round(((f.protein || f.proteinPer100 || 0) * amount) / 100);
+                carbs += Math.round(((f.carbs || f.carbsPer100 || 0) * amount) / 100);
+                fat += Math.round(((f.fat || f.fatPer100 || 0) * amount) / 100);
               });
             });
           }
@@ -588,12 +631,15 @@ export default function StatsScreen() {
             p === "7D"
               ? WEEK_LABELS[dayOfWeek]
               : `${date.getDate()}/${date.getMonth() + 1}`;
-          return { dateKey: key, label, calories, water, exercises, mealsDetail };
+          return { dateKey: key, label, calories, protein, carbs, fat, water, exercises, mealsDetail };
         } catch {
           return {
             dateKey: key,
             label: WEEK_LABELS[date.getDay()],
             calories: 0,
+            protein: 0,
+            carbs: 0,
+            fat: 0,
             water: 0,
             exercises: 0,
             mealsDetail: []
@@ -602,7 +648,17 @@ export default function StatsScreen() {
       })
     );
 
-    setHistoryData(results);
+    // Mapa completo de 30 dias para a engine metabólica
+    const map: Record<string, number> = {};
+    results.forEach((d) => {
+      if (d.calories > 0) map[d.dateKey] = d.calories;
+    });
+    setFullDailyCalories(map);
+
+    // Filtra o histórico visual apenas para o período selecionado
+    const pCount = p === "7D" ? 7 : p === "15D" ? 15 : 30;
+    setHistoryData(results.slice(-pCount));
+    
     setLoading(false);
   }, []);
 
@@ -622,7 +678,7 @@ export default function StatsScreen() {
   const avgWater = waterDaysCount > 0 ? Math.round(totalWater / waterDaysCount) : 0;
 
   const weeklyBalance = historyData.reduce(
-    (s, d) => s + (d.calories > 0 ? (d.calories - (targets.calories + d.exercises)) : 0),
+    (s, d) => s + (d.calories > 0 ? (d.calories - (maintenanceCalories + d.exercises)) : 0),
     0
   );
   
@@ -833,7 +889,7 @@ export default function StatsScreen() {
             <View style={styles.chartCard}>
               <View style={styles.chartCardHeader}>
                 <View>
-                  <Text style={styles.chartCardTitle}>Saldo vs. Meta</Text>
+                  <Text style={styles.chartCardTitle}>Saldo vs. Gasto</Text>
                   <Text style={styles.chartCardSub}>
                     Abaixo da linha = déficit 🎯
                   </Text>
@@ -854,7 +910,7 @@ export default function StatsScreen() {
                   </Text>
                 </View>
               </View>
-              <WeeklyBalanceLine data={historyData} target={targets.calories} />
+              <WeeklyBalanceLine data={historyData} target={maintenanceCalories} />
             </View>
 
             {/* ── Seção Metabolismo ── */}
@@ -963,30 +1019,37 @@ export default function StatsScreen() {
                     )}
 
                     {/* TDEE estimate */}
-                    {metabolism.analysis.estimatedTDEE && (
-                      <View style={styles.tdeeCard}>
-                        <View style={styles.tdeeRow}>
-                          <Text style={styles.tdeeLabel}>TDEE estimado pelo app</Text>
-                          <Text style={styles.tdeeValue}>
-                            ~{metabolism.analysis.estimatedTDEE.toLocaleString()} kcal
-                          </Text>
-                        </View>
-                        <View style={styles.tdeeRow}>
-                          <Text style={styles.tdeeLabel}>Meta atual</Text>
-                          <Text style={[styles.tdeeValue, { color: theme.colors.textSecondary }]}>
-                            {targets.calories.toLocaleString()} kcal
-                          </Text>
-                        </View>
-                        {metabolism.cycleCount > 0 && (
-                          <View style={styles.tdeeRow}>
-                            <Text style={styles.tdeeLabel}>Ajustes aplicados</Text>
-                            <Text style={[styles.tdeeValue, { color: theme.colors.primary }]}>
-                              {metabolism.cycleCount}/{MAX_ADJUSTMENT_CYCLES}
-                            </Text>
-                          </View>
-                        )}
+                    <View style={styles.tdeeCard}>
+                      <View style={styles.tdeeRow}>
+                        <Text style={styles.tdeeLabel}>
+                          {metabolism.analysis.estimatedTDEE
+                            ? "TDEE estimado pelo app"
+                            : "TDEE estimado (Mifflin)"}
+                        </Text>
+                        <Text style={styles.tdeeValue}>
+                          ~{(metabolism.analysis.estimatedTDEE || maintenanceCalories).toLocaleString()} kcal
+                        </Text>
                       </View>
-                    )}
+                      {!metabolism.analysis.estimatedTDEE && (
+                        <Text style={{ fontSize: 11, color: theme.colors.textMuted, marginTop: 4, marginBottom: 8, fontStyle: 'italic' }}>
+                          Aguardando dados suficientes (pesagens + diário) para calcular o TDEE dinâmico do seu metabolismo.
+                        </Text>
+                      )}
+                      <View style={styles.tdeeRow}>
+                        <Text style={styles.tdeeLabel}>Meta atual</Text>
+                        <Text style={[styles.tdeeValue, { color: theme.colors.textSecondary }]}>
+                          {targets.calories.toLocaleString()} kcal
+                        </Text>
+                      </View>
+                      {metabolism.cycleCount > 0 && (
+                        <View style={styles.tdeeRow}>
+                          <Text style={styles.tdeeLabel}>Ajustes aplicados</Text>
+                          <Text style={[styles.tdeeValue, { color: theme.colors.primary }]}>
+                            {metabolism.cycleCount}/{MAX_ADJUSTMENT_CYCLES}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
 
                     {/* EMA weight chart */}
                     {metabolism.analysis.smoothedWeights.length >= 2 && (

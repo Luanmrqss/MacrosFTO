@@ -117,8 +117,10 @@ export function estimateTDEE(
     const prev = emaPoints[i - 1];
     const curr = emaPoints[i];
     const emaDelta = Math.abs((curr.ema ?? curr.weight) - (prev.ema ?? prev.weight));
+    const gap = Math.max(1, daysBetween(prev.date, curr.date));
 
-    if (emaDelta < neutralThresholdKg) {
+    // Scale threshold by the gap size
+    if (emaDelta < neutralThresholdKg * gap) {
       const cals = dailyCalories[curr.date];
       if (cals && cals > 0) {
         neutralDays.push(cals);
