@@ -40,6 +40,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RootStackParamList } from "../../App";
 import CalorieRing from "../components/CalorieRing";
 import MacroChip from "../components/MacroChip";
+import FreeMealCard from "../components/FreeMealCard";
 import { EatenFood, MealKey, useMacros } from "../context/MacrosContext";
 import { useTheme } from "../context/ThemeContext";
 import { useAnimatedKeyboard } from "../hooks/useAnimatedKeyboard";
@@ -494,6 +495,8 @@ export default function HomeScreen() {
             </View>
           )}
         </View>
+
+        <FreeMealCard triggerCalc={meals} />
 
         {/* Calorie Ring Card */}
         <View style={styles.ringCard}>
