@@ -12,6 +12,13 @@ import CustomAlert, { AlertType } from "../components/CustomAlert";
 import { WeightPoint } from "../services/metabolismService";
 import { getLocalDateString } from "../utils/dateUtils";
 import { generateId } from "../utils/uuid";
+import { useAppMigrations } from "../database/client";
+import { runLegacyMigration } from "../database/legacyMigration";
+import { FoodService } from "../database/services/FoodService";
+import { MealService } from "../database/services/MealService";
+import { DiaryService } from "../database/services/DiaryService";
+import { SettingsService } from "../database/services/SettingsService";
+import { staticFoodDatabase } from "../services/foodDatabase";
 
 export interface Food {
   id?: string;
@@ -28,6 +35,7 @@ export interface Food {
 export interface EatenFood extends Food {
   id: string;
   amountGrams: number;
+  foodId?: string | null;
 }
 
 // A "custom meal" is a named collection of food ingredients
@@ -181,6 +189,7 @@ interface Props {
 }
 
 export const MacrosProvider: React.FC<Props> = ({ children }) => {
+  const { success: migrationsSuccess, error: migrationsError } = useAppMigrations();
   const [targets, setTargetsState] = useState<Targets>(DEFAULT_TARGETS);
   const [meals, setMeals] = useState<Meals>(getEmptyMeals());
   const [customFoods, setCustomFoods] = useState<Food[]>([]);
@@ -242,100 +251,149 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
   });
 
   useEffect(() => {
-    loadData();
+    if (migrationsSuccess) {
+      runLegacyMigration()
+        .then(() => MealService.cleanupDuplicateIngredients())
+        .then(() => loadData());
+    }
+  }, [migrationsSuccess]);
+
+  useEffect(() => {
+    if (migrationsSuccess) {
+      loadData();
+    }
   }, [currentDate]);
 
   const loadData = async () => {
     setIsLoading(true);
     try {
-      const storedFoods = await AsyncStorage.getItem("custom_foods");
-      if (storedFoods) setCustomFoods(JSON.parse(storedFoods));
+      const storedFoods = await FoodService.getAllCustomFoods();
+      setCustomFoods(storedFoods.map(f => ({
+        id: f.id,
+        name: f.name,
+        calories: f.calories,
+        protein: f.protein,
+        carbs: f.carbs,
+        fat: f.fat,
+        servingSize: f.servingSize ?? undefined,
+        servingUnit: f.servingUnit ?? undefined,
+        image: f.imageUrl ?? undefined,
+      })));
 
-      const storedMealsLib = await AsyncStorage.getItem("custom_meals_lib");
-      if (storedMealsLib) setCustomMeals(JSON.parse(storedMealsLib));
+      const storedMealsLib = await MealService.getAllCustomMeals();
+      setCustomMeals(storedMealsLib.map(m => {
+        const ingredients = m.ingredients.map(ing => {
+          const food = ing.food || staticFoodDatabase.find(sf => sf.id === ing.foodId);
+          return {
+            foodId: ing.foodId,
+            foodName: food?.name || "Alimento Removido",
+            amountGrams: ing.amountGrams,
+            caloriesPer100: food?.calories || 0,
+            proteinPer100: food?.protein || 0,
+            carbsPer100: food?.carbs || 0,
+            fatPer100: food?.fat || 0,
+          };
+        });
 
-      const storedTargets = await AsyncStorage.getItem("user_targets");
-      if (storedTargets) setTargetsState(JSON.parse(storedTargets));
+        return {
+          id: m.id,
+          name: m.name,
+          ingredients,
+          totalGrams: ingredients.reduce((acc, ing) => acc + ing.amountGrams, 0),
+          totalCalories: ingredients.reduce((acc, ing) => acc + (ing.caloriesPer100 * ing.amountGrams) / 100, 0),
+          totalProtein: ingredients.reduce((acc, ing) => acc + (ing.proteinPer100 * ing.amountGrams) / 100, 0),
+          totalCarbs: ingredients.reduce((acc, ing) => acc + (ing.carbsPer100 * ing.amountGrams) / 100, 0),
+          totalFat: ingredients.reduce((acc, ing) => acc + (ing.fatPer100 * ing.amountGrams) / 100, 0),
+        };
+      }));
 
-      const storedMeta = await AsyncStorage.getItem("meal_metadata");
-      let currentMeta = DEFAULT_MEAL_METADATA;
-      if (storedMeta) {
-        currentMeta = JSON.parse(storedMeta);
+      const targetCals = await SettingsService.getSetting('target_calories');
+      if (targetCals) {
+        setTargetsState({
+          calories: Number(targetCals),
+          protein: Number(await SettingsService.getSetting('target_protein') || 150),
+          carbs: Number(await SettingsService.getSetting('target_carbs') || 200),
+          fat: Number(await SettingsService.getSetting('target_fat') || 65),
+          water: Number(await SettingsService.getSetting('target_water') || 2500),
+        });
+      }
+
+      const storedMeta = await MealService.getAllCategories();
+      let currentMeta: MealMetadata = {};
+      if (storedMeta.length > 0) {
+        storedMeta.forEach(cat => {
+          currentMeta[cat.id] = { name: cat.name, color: cat.color, icon: cat.icon };
+        });
+        setMealMetadata(currentMeta);
+      } else {
+        currentMeta = DEFAULT_MEAL_METADATA;
         setMealMetadata(currentMeta);
       }
 
-      const dailyData = await AsyncStorage.getItem(`daily_${currentDate}`);
-      if (dailyData) {
-        setMeals(JSON.parse(dailyData));
-      } else {
-        // Initialize meals with keys from currentMeta
-        const initialMeals: Meals = {};
-        Object.keys(currentMeta).forEach((key) => {
-          initialMeals[key] = [];
-        });
-        setMeals(initialMeals);
-      }
-
-      const dailyExercises = await AsyncStorage.getItem(
-        `daily_exercises_${currentDate}`,
-      );
-      if (dailyExercises) {
-        setExercises(JSON.parse(dailyExercises));
-      } else {
-        const oldExercise = await AsyncStorage.getItem(
-          `daily_exercise_${currentDate}`,
-        );
-        if (oldExercise) {
-          const parsed = parseInt(oldExercise, 10);
-          if (!isNaN(parsed) && parsed > 0) {
-            setExercises([
-              { id: "migrated", name: "Exercício Antigo", calories: parsed },
-            ]);
-          } else {
-            setExercises([]);
-          }
-        } else {
-          setExercises([]);
-        }
-      }
-
-      const dailyWater = await AsyncStorage.getItem(
-        `daily_water_${currentDate}`,
-      );
-      if (dailyWater) {
-        setWaterIntake(parseInt(dailyWater, 10) || 0);
+      const dailyLog = await DiaryService.getDailyLog(currentDate);
+      if (dailyLog) {
+        setWaterIntake(dailyLog.waterIntake || 0);
       } else {
         setWaterIntake(0);
       }
 
-      // ── Adaptive Metabolism ───────────────────────────────────────
-      const metaEnabled = await AsyncStorage.getItem("metabolism_enabled");
+      const eatenFoods = await DiaryService.getEatenFoods(currentDate);
+      const mealsObj: Meals = {};
+      Object.keys(currentMeta).forEach(key => mealsObj[key] = []);
+      
+      eatenFoods.forEach(f => {
+        if (!mealsObj[f.mealCategoryId]) mealsObj[f.mealCategoryId] = [];
+        mealsObj[f.mealCategoryId].push({
+          id: f.id,
+          name: f.foodName,
+          amountGrams: f.amountGrams,
+          calories: Math.ceil((f.caloriesPer100 * f.amountGrams) / 100),
+          protein: Math.ceil((f.proteinPer100 * f.amountGrams) / 100),
+          carbs: Math.ceil((f.carbsPer100 * f.amountGrams) / 100),
+          fat: Math.ceil((f.fatPer100 * f.amountGrams) / 100),
+          servingSize: f.servingSize ?? undefined,
+          servingUnit: f.servingUnit ?? undefined,
+          foodId: f.foodId,
+        });
+      });
+      setMeals(mealsObj);
+
+      const dailyExercises = await DiaryService.getExercises(currentDate);
+      setExercises(dailyExercises.map(ex => ({
+        id: ex.id,
+        name: ex.name,
+        calories: ex.calories,
+      })));
+
+      const metaEnabled = await SettingsService.getSetting("metabolism_enabled");
       setMetabolismEnabledState(metaEnabled === "true");
 
-      const weightHist = await AsyncStorage.getItem("weight_history");
-      if (weightHist) setWeightHistory(JSON.parse(weightHist));
+      const weightHist = await SettingsService.getWeightHistory();
+      setWeightHistory(weightHist.map(h => ({ date: h.date, weight: h.weightKg })));
+
     } catch (e) {
-      console.error("Failed to load data", e);
+      console.error("Failed to load data from SQLite", e);
     }
     setIsLoading(false);
-  };
-
-  // Reads the latest meals value and persists — avoids stale-closure bugs
-  // when multiple updates happen in the same render cycle.
-  const saveMealsFn = (updater: (prev: Meals) => Meals) => {
-    setMeals((prev) => {
-      const next = updater(prev);
-      AsyncStorage.setItem(`daily_${currentDate}`, JSON.stringify(next)).catch(
-        (e) => console.error("Failed to save data", e),
-      );
-      return next;
-    });
   };
 
   const setTargets = async (newTargets: Targets) => {
     setTargetsState(newTargets);
     try {
-      await AsyncStorage.setItem("user_targets", JSON.stringify(newTargets));
+      await SettingsService.setSetting('target_calories', String(newTargets.calories));
+      await SettingsService.setSetting('target_protein', String(newTargets.protein));
+      await SettingsService.setSetting('target_carbs', String(newTargets.carbs));
+      await SettingsService.setSetting('target_fat', String(newTargets.fat));
+      await SettingsService.setSetting('target_water', String(newTargets.water));
+
+      // Also update/upsert diary_log for today
+      await DiaryService.upsertDailyLog(currentDate, {
+        targetCalories: newTargets.calories,
+        targetProtein: newTargets.protein,
+        targetCarbs: newTargets.carbs,
+        targetFat: newTargets.fat,
+        targetWater: newTargets.water,
+      });
     } catch (e) {
       console.error("Failed to save targets", e);
     }
@@ -344,7 +402,7 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
   const setMetabolismEnabled = async (v: boolean) => {
     setMetabolismEnabledState(v);
     try {
-      await AsyncStorage.setItem("metabolism_enabled", v ? "true" : "false");
+      await SettingsService.setSetting("metabolism_enabled", v ? "true" : "false");
     } catch (e) {
       console.error("Failed to save metabolism_enabled", e);
     }
@@ -356,13 +414,12 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
       const next = [...filtered, { date, weight: weightKg }]
         .sort((a, b) => a.date.localeCompare(b.date))
         .slice(-90);
-      AsyncStorage.setItem("weight_history", JSON.stringify(next)).catch(
-        () => {}
-      );
       return next;
     });
 
     try {
+      await SettingsService.addWeightEntry(date, weightKg);
+      // Profile sync could also move to a service, but keeping it here for now if it's still using AsyncStorage
       const storedProfile = await AsyncStorage.getItem("user_profile");
       if (storedProfile) {
         const profile = JSON.parse(storedProfile);
@@ -380,38 +437,64 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
     const newMeta = { ...mealMetadata, [key]: info };
     setMealMetadata(newMeta);
     try {
-      await AsyncStorage.setItem("meal_metadata", JSON.stringify(newMeta));
+      await MealService.upsertCategory({
+        id: key,
+        name: info.name,
+        color: info.color,
+        icon: info.icon,
+        displayOrder: Object.keys(mealMetadata).indexOf(key),
+      });
     } catch (e) {
       console.error("Failed to save meal metadata", e);
     }
   };
 
-  const saveExercises = async (newExercises: ExerciseItem[]) => {
-    setExercises(newExercises);
+  const addExercise = async (name: string, calories: number) => {
+    const id = generateId();
+    const ex = { id, name, calories };
+    setExercises([...exercises, ex]);
     try {
-      await AsyncStorage.setItem(
-        `daily_exercises_${currentDate}`,
-        JSON.stringify(newExercises),
-      );
+      // Ensure daily log exists
+      await DiaryService.upsertDailyLog(currentDate, {
+        targetCalories: targets.calories,
+        targetProtein: targets.protein,
+        targetCarbs: targets.carbs,
+        targetFat: targets.fat,
+        targetWater: targets.water,
+      });
+      await DiaryService.addExercise({
+        id,
+        diaryDate: currentDate,
+        name,
+        calories,
+      });
     } catch (e) {
-      console.error("Failed to save exercises", e);
+      console.error("Failed to save exercise", e);
     }
   };
 
-  const addExercise = (name: string, calories: number) => {
-    const ex = { id: generateId(), name, calories };
-    saveExercises([...exercises, ex]);
-  };
-
-  const removeExercise = (id: string) => {
-    saveExercises(exercises.filter((ex) => ex.id !== id));
+  const removeExercise = async (id: string) => {
+    setExercises(exercises.filter((ex) => ex.id !== id));
+    try {
+      await DiaryService.removeExercise(id);
+    } catch (e) {
+      console.error("Failed to remove exercise", e);
+    }
   };
 
   const addWater = async (ml: number) => {
     const newVal = Math.max(0, waterIntake + ml);
     setWaterIntake(newVal);
     try {
-      await AsyncStorage.setItem(`daily_water_${currentDate}`, String(newVal));
+      await DiaryService.upsertDailyLog(currentDate, {
+        targetCalories: targets.calories,
+        targetProtein: targets.protein,
+        targetCarbs: targets.carbs,
+        targetFat: targets.fat,
+        targetWater: targets.water,
+        waterIntake: newVal,
+      });
+      await DiaryService.updateWaterIntake(currentDate, newVal);
     } catch (e) {
       console.error("Failed to save water", e);
     }
@@ -421,17 +504,28 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
     const newVal = Math.max(0, ml);
     setWaterIntake(newVal);
     try {
-      await AsyncStorage.setItem(`daily_water_${currentDate}`, String(newVal));
+      await DiaryService.upsertDailyLog(currentDate, {
+        targetCalories: targets.calories,
+        targetProtein: targets.protein,
+        targetCarbs: targets.carbs,
+        targetFat: targets.fat,
+        targetWater: targets.water,
+        waterIntake: newVal,
+      });
+      await DiaryService.updateWaterIntake(currentDate, newVal);
     } catch (e) {
       console.error("Failed to save water", e);
     }
   };
 
-  const addFoodToMeal = (mealKey: MealKey, food: Food, amountGrams: number) => {
+  const addFoodToMeal = async (mealKey: MealKey, food: Food, amountGrams: number) => {
+    const id = generateId();
+    const originalFoodId = food.id && !food.id.startsWith('st-') ? food.id : null;
     const eatenFood: EatenFood = {
       ...food,
-      id: generateId(),
+      id,
       amountGrams,
+      foodId: originalFoodId,
       // Calculate macros for the specific amount (always based on 100g internal storage)
       calories: Math.ceil((food.calories * amountGrams) / 100),
       protein:  Math.ceil((food.protein * amountGrams) / 100),
@@ -439,30 +533,87 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
       fat:      Math.ceil((food.fat * amountGrams) / 100),
     };
 
-    saveMealsFn((prev) => ({
+    setMeals((prev) => ({
       ...prev,
       [mealKey]: [...(prev[mealKey] || []), eatenFood],
     }));
+
+    try {
+      await DiaryService.upsertDailyLog(currentDate, {
+        targetCalories: targets.calories,
+        targetProtein: targets.protein,
+        targetCarbs: targets.carbs,
+        targetFat: targets.fat,
+        targetWater: targets.water,
+      });
+      await DiaryService.addEatenFood({
+        id,
+        diaryDate: currentDate,
+        mealCategoryId: mealKey,
+        foodName: food.name,
+        amountGrams,
+        caloriesPer100: food.calories,
+        proteinPer100: food.protein,
+        carbsPer100: food.carbs,
+        fatPer100: food.fat,
+        servingSize: food.servingSize,
+        servingUnit: food.servingUnit,
+        foodId: originalFoodId,
+      });
+    } catch (e) {
+      console.error("Failed to add food to meal in SQLite", e);
+    }
   };
 
-  const addMultipleFoodsToMeal = (mealKey: MealKey, items: Array<{ food: Food; amountGrams: number }>) => {
+  const addMultipleFoodsToMeal = async (mealKey: MealKey, items: Array<{ food: Food; amountGrams: number }>) => {
     const newEaten: EatenFood[] = items.map(({ food, amountGrams }) => ({
       ...food,
       id: generateId(),
       amountGrams,
+      foodId: food.id && !food.id.startsWith('st-') ? food.id : null,
       calories: Math.ceil((food.calories * amountGrams) / 100),
       protein:  Math.ceil((food.protein * amountGrams) / 100),
       carbs:    Math.ceil((food.carbs * amountGrams) / 100),
       fat:      Math.ceil((food.fat * amountGrams) / 100),
     }));
-    // Use functional updater to guarantee we always append to the latest meals state
-    saveMealsFn((prev) => ({
+
+    setMeals((prev) => ({
       ...prev,
       [mealKey]: [...(prev[mealKey] || []), ...newEaten],
     }));
+
+    try {
+      await DiaryService.upsertDailyLog(currentDate, {
+        targetCalories: targets.calories,
+        targetProtein: targets.protein,
+        targetCarbs: targets.carbs,
+        targetFat: targets.fat,
+        targetWater: targets.water,
+      });
+      for (let i = 0; i < newEaten.length; i++) {
+        const eaten = newEaten[i];
+        const originalFood = items[i].food;
+        await DiaryService.addEatenFood({
+          id: eaten.id,
+          diaryDate: currentDate,
+          mealCategoryId: mealKey,
+          foodName: eaten.name,
+          amountGrams: eaten.amountGrams,
+          caloriesPer100: originalFood.calories,
+          proteinPer100: originalFood.protein,
+          carbsPer100: originalFood.carbs,
+          fatPer100: originalFood.fat,
+          servingSize: eaten.servingSize,
+          servingUnit: eaten.servingUnit,
+          foodId: eaten.foodId,
+        });
+      }
+    } catch (e) {
+      console.error("Failed to add multiple foods to meal in SQLite", e);
+    }
   };
 
-  const addCustomMealToDaily = (mealKey: MealKey, customMeal: CustomMeal) => {
+  const addCustomMealToDaily = async (mealKey: MealKey, customMeal: CustomMeal) => {
     const newFoods: EatenFood[] = customMeal.ingredients.map((ing) => ({
       id: generateId(),
       name: ing.foodName,
@@ -472,21 +623,56 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
       carbs:    Math.ceil((ing.carbsPer100 * ing.amountGrams) / 100),
       fat:      Math.ceil((ing.fatPer100 * ing.amountGrams) / 100),
     }));
-    saveMealsFn((prev) => ({
+
+    setMeals((prev) => ({
       ...prev,
       [mealKey]: [...(prev[mealKey] || []), ...newFoods],
     }));
+
+    try {
+      await DiaryService.upsertDailyLog(currentDate, {
+        targetCalories: targets.calories,
+        targetProtein: targets.protein,
+        targetCarbs: targets.carbs,
+        targetFat: targets.fat,
+        targetWater: targets.water,
+      });
+      for (const food of newFoods) {
+        // We need the per 100 values which are in the ingredient
+        const ing = customMeal.ingredients.find(i => i.foodName === food.name);
+        await DiaryService.addEatenFood({
+          id: food.id,
+          diaryDate: currentDate,
+          mealCategoryId: mealKey,
+          foodName: food.name,
+          amountGrams: food.amountGrams,
+          caloriesPer100: ing?.caloriesPer100 || 0,
+          proteinPer100: ing?.proteinPer100 || 0,
+          carbsPer100: ing?.carbsPer100 || 0,
+          fatPer100: ing?.fatPer100 || 0,
+          foodId: ing?.foodId,
+        });
+      }
+    } catch (e) {
+      console.error("Failed to add custom meal to daily in SQLite", e);
+    }
   };
 
-  const removeFoodFromMeal = (mealKey: MealKey, eatenFoodId: string) => {
+  const removeFoodFromMeal = async (mealKey: MealKey, eatenFoodId: string) => {
     // Read the current value to find the food before the functional update
     const foodToDelete = meals[mealKey]?.find((f) => f.id === eatenFoodId);
     if (!foodToDelete) return;
 
-    saveMealsFn((prev) => ({
+    setMeals((prev) => ({
       ...prev,
       [mealKey]: (prev[mealKey] || []).filter((f) => f.id !== eatenFoodId),
     }));
+
+    try {
+      await DiaryService.removeEatenFood(eatenFoodId);
+    } catch (e) {
+      console.error("Failed to remove food from meal in SQLite", e);
+    }
 
     // Cancel any previous pending delete before starting a new one
     if (pendingDeleteTimer.current) clearTimeout(pendingDeleteTimer.current);
@@ -498,25 +684,45 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
     }, 3500);
   };
 
-  const undoRemoveFood = () => {
+  const undoRemoveFood = async () => {
     if (!pendingDelete || !pendingDeleteTimer.current) return;
     clearTimeout(pendingDeleteTimer.current);
     pendingDeleteTimer.current = null;
 
     const { mealKey, food } = pendingDelete;
-    saveMealsFn((prev) => ({
+    setMeals((prev) => ({
       ...prev,
       [mealKey]: [...(prev[mealKey] || []), food],
     }));
+
+    try {
+      await DiaryService.addEatenFood({
+        id: food.id,
+        diaryDate: currentDate,
+        mealCategoryId: mealKey,
+        foodName: food.name,
+        amountGrams: food.amountGrams,
+        caloriesPer100: (food.calories * 100) / food.amountGrams,
+        proteinPer100: (food.protein * 100) / food.amountGrams,
+        carbsPer100: (food.carbs * 100) / food.amountGrams,
+        fatPer100: (food.fat * 100) / food.amountGrams,
+        servingSize: food.servingSize,
+        servingUnit: food.servingUnit,
+        foodId: food.foodId,
+      });
+    } catch (e) {
+      console.error("Failed to undo food removal in SQLite", e);
+    }
+
     setPendingDelete(null);
   };
 
-  const updateFoodInMeal = (
+  const updateFoodInMeal = async (
     mealKey: MealKey,
     eatenFoodId: string,
     newAmountGrams: number,
   ) => {
-    saveMealsFn((prev) => ({
+    setMeals((prev) => ({
       ...prev,
       [mealKey]: (prev[mealKey] || []).map((f) => {
         if (f.id === eatenFoodId) {
@@ -533,50 +739,105 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
         return f;
       }),
     }));
+
+    try {
+      await DiaryService.updateEatenFoodAmount(eatenFoodId, newAmountGrams);
+    } catch (e) {
+      console.error("Failed to update food amount in SQLite", e);
+    }
   };
 
   const addCustomFood = async (food: Omit<Food, "id">) => {
-    const newFood: Food = {
-      ...food,
-      id: generateId(),
-    };
-    const newList = [...customFoods, newFood];
-    setCustomFoods(newList);
-    await AsyncStorage.setItem("custom_foods", JSON.stringify(newList));
+    const id = generateId();
+    const newFood: Food = { ...food, id };
+    setCustomFoods([...customFoods, newFood]);
+    try {
+      await FoodService.addCustomFood({
+        id,
+        name: food.name,
+        calories: food.calories,
+        protein: food.protein,
+        carbs: food.carbs,
+        fat: food.fat,
+        servingSize: food.servingSize,
+        servingUnit: food.servingUnit,
+        imageUrl: food.image,
+      });
+    } catch (e) {
+      console.error("Failed to add custom food to SQLite", e);
+    }
   };
 
   const updateCustomFood = async (id: string, food: Omit<Food, "id">) => {
-    const newList = customFoods.map((f) => (f.id === id ? { ...food, id } : f));
-    setCustomFoods(newList);
-    await AsyncStorage.setItem("custom_foods", JSON.stringify(newList));
+    setCustomFoods(customFoods.map((f) => (f.id === id ? { ...food, id } : f)));
+    try {
+      await FoodService.updateCustomFood(id, {
+        name: food.name,
+        calories: food.calories,
+        protein: food.protein,
+        carbs: food.carbs,
+        fat: food.fat,
+        servingSize: food.servingSize,
+        servingUnit: food.servingUnit,
+        imageUrl: food.image,
+      });
+    } catch (e) {
+      console.error("Failed to update custom food in SQLite", e);
+    }
   };
 
   const deleteCustomFood = async (id: string) => {
-    const newList = customFoods.filter((f) => f.id !== id);
-    setCustomFoods(newList);
-    await AsyncStorage.setItem("custom_foods", JSON.stringify(newList));
+    setCustomFoods(customFoods.filter((f) => f.id !== id));
+    try {
+      await FoodService.deleteCustomFood(id);
+    } catch (e) {
+      console.error("Failed to delete custom food from SQLite", e);
+    }
   };
 
   const addCustomMeal = async (meal: Omit<CustomMeal, "id">) => {
-    const newMeal: CustomMeal = {
-      ...meal,
-      id: generateId(),
-    };
-    const newList = [...customMeals, newMeal];
-    setCustomMeals(newList);
-    await AsyncStorage.setItem("custom_meals_lib", JSON.stringify(newList));
+    const id = generateId();
+    const newMeal: CustomMeal = { ...meal, id };
+    setCustomMeals([...customMeals, newMeal]);
+    try {
+      await MealService.addCustomMeal(
+        meal.name,
+        id,
+        meal.ingredients.map(ing => ({
+          id: generateId(),
+          foodId: ing.foodId,
+          amountGrams: ing.amountGrams
+        }))
+      );
+    } catch (e) {
+      console.error("Failed to add custom meal to SQLite", e);
+    }
   };
 
   const updateCustomMeal = async (id: string, meal: Omit<CustomMeal, "id">) => {
-    const newList = customMeals.map((m) => (m.id === id ? { ...meal, id } : m));
-    setCustomMeals(newList);
-    await AsyncStorage.setItem("custom_meals_lib", JSON.stringify(newList));
+    setCustomMeals(customMeals.map((m) => (m.id === id ? { ...meal, id } : m)));
+    try {
+      await MealService.updateCustomMeal(
+        id,
+        meal.name,
+        meal.ingredients.map(ing => ({
+          id: generateId(),
+          foodId: ing.foodId,
+          amountGrams: ing.amountGrams
+        }))
+      );
+    } catch (e) {
+      console.error("Failed to update custom meal in SQLite", e);
+    }
   };
 
   const deleteCustomMeal = async (id: string) => {
-    const newList = customMeals.filter((m) => m.id !== id);
-    setCustomMeals(newList);
-    await AsyncStorage.setItem("custom_meals_lib", JSON.stringify(newList));
+    setCustomMeals(customMeals.filter((m) => m.id !== id));
+    try {
+      await MealService.deleteCustomMeal(id);
+    } catch (e) {
+      console.error("Failed to delete custom meal from SQLite", e);
+    }
   };
 
   const exportData = async () => {
@@ -648,6 +909,7 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
 
       if (pairs.length > 0) {
         await AsyncStorage.multiSet(pairs);
+        await AsyncStorage.removeItem("sqlite_migrated_v1"); // Trigger re-migration
       }
 
       // Reload current day's meals and exercises if they were in the import
@@ -740,19 +1002,17 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
           const newMeta = { ...mealMetadata, [key]: { name, color, icon } };
           setMealMetadata(newMeta);
 
-          // Also initialize the meals list for this key if it doesn't exist
           const newMeals = { ...meals, [key]: [] };
           setMeals(newMeals);
 
           try {
-            await AsyncStorage.setItem(
-              "meal_metadata",
-              JSON.stringify(newMeta),
-            );
-            await AsyncStorage.setItem(
-              `daily_${currentDate}`,
-              JSON.stringify(newMeals),
-            );
+            await MealService.upsertCategory({
+              id: key,
+              name,
+              color,
+              icon,
+              displayOrder: Object.keys(newMeta).length,
+            });
           } catch (e) {
             console.error("Failed to add new meal", e);
           }
@@ -765,14 +1025,7 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
           setMeals(newMeals);
 
           try {
-            await AsyncStorage.setItem(
-              "meal_metadata",
-              JSON.stringify(newMeta),
-            );
-            await AsyncStorage.setItem(
-              `daily_${currentDate}`,
-              JSON.stringify(newMeals),
-            );
+            await MealService.deleteCategory(mealKey);
           } catch (e) {
             console.error("Failed to delete meal", e);
           }

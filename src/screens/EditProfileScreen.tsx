@@ -3,6 +3,7 @@ import {
     Check,
     CheckCircle2,
     Copy,
+    Database,
     Download,
     RefreshCw,
     Trash2,
@@ -10,6 +11,8 @@ import {
 } from "lucide-react-native";
 import React, { useEffect, useState } from "react";
 import * as Clipboard from "expo-clipboard";
+import * as FileSystem from "expo-file-system/legacy";
+import * as Sharing from "expo-sharing";
 import { useNavigation } from "@react-navigation/native";
 import {
     Alert,
@@ -180,6 +183,31 @@ export default function EditProfileScreen() {
     setImportMode(false);
     setBackupModalVisible(true);
     setCopied(false);
+  };
+
+  const handleExportDatabase = async () => {
+    try {
+      const dbUri = `${FileSystem.documentDirectory}SQLite/macrosfto.db`;
+      const fileInfo = await FileSystem.getInfoAsync(dbUri);
+      
+      if (!fileInfo.exists) {
+        showAlert("Erro", "Arquivo de banco de dados não encontrado.", "error");
+        return;
+      }
+
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(dbUri, {
+          mimeType: "application/x-sqlite3",
+          dialogTitle: "Exportar Banco de Dados",
+          UTI: "public.sqlite3",
+        });
+      } else {
+        showAlert("Erro", "O compartilhamento não está disponível neste dispositivo.", "error");
+      }
+    } catch (e) {
+      console.error("Export database error:", e);
+      showAlert("Erro", "Não foi possível exportar o banco de dados.", "error");
+    }
   };
 
   const handleCopy = async () => {
@@ -600,7 +628,7 @@ export default function EditProfileScreen() {
           <View style={styles.backupActions}>
             <TouchableOpacity style={styles.backupBtn} onPress={handleExport}>
               <Download size={16} color={theme.colors.primary} />
-              <Text style={styles.backupBtnText}>Exportar</Text>
+              <Text style={styles.backupBtnText}>Exportar JSON</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[
@@ -620,10 +648,21 @@ export default function EditProfileScreen() {
                   { color: theme.colors.textSecondary },
                 ]}
               >
-                Importar
+                Importar JSON
               </Text>
             </TouchableOpacity>
           </View>
+
+          <TouchableOpacity
+            style={[
+              styles.backupBtn,
+              { marginTop: 12, borderColor: theme.colors.primary + "66" },
+            ]}
+            onPress={handleExportDatabase}
+          >
+            <Database size={16} color={theme.colors.primary} />
+            <Text style={styles.backupBtnText}>Exportar SQLite (.db)</Text>
+          </TouchableOpacity>
         </SectionCard>
 
         <SectionCard title="🎨 Aparência">
