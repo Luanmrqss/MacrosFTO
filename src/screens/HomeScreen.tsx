@@ -24,7 +24,7 @@ import {
   Trash2,
   UtensilsCrossed,
 } from "lucide-react-native";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import {
   Animated,
   Modal,
@@ -113,6 +113,22 @@ export default function HomeScreen() {
   const [tempExerciseCals, setTempExerciseCals] = useState("");
   const [tempExerciseName, setTempExerciseName] = useState("");
   const [showDateStrip, setShowDateStrip] = useState(false);
+  const [freeMealDecision, setFreeMealDecision] = useState<string | null>(null);
+
+  const loadDecision = useCallback(async () => {
+    const now = new Date();
+    const day = now.getDay();
+    const diff = 5 - (day === 0 ? 7 : day);
+    const fri = new Date(now);
+    fri.setDate(now.getDate() + diff);
+    const friKey = getLocalDateString(fri);
+    const decision = await SettingsService.getSetting(`free_meal_decision_${friKey}`);
+    setFreeMealDecision(decision);
+  }, []);
+
+  useEffect(() => {
+    loadDecision();
+  }, [currentDate, loadDecision]);
 
   // ── SnackBar (undo delete) animation ──────────────────────
   const snackOpacity = React.useRef(new Animated.Value(0)).current;
@@ -181,14 +197,17 @@ export default function HomeScreen() {
       prot = 0,
       carbs = 0,
       fat = 0;
-    Object.values(meals).forEach((mealFoods) =>
-      mealFoods.forEach((f: EatenFood) => {
+    Object.keys(meals).forEach((mealKey) => {
+      // Exclude Free Meal from daily calculations
+      if (mealKey === "free_meal") return;
+
+      meals[mealKey].forEach((f: EatenFood) => {
         cals += f.calories || 0;
         prot += f.protein || 0;
         carbs += f.carbs || 0;
         fat += f.fat || 0;
-      }),
-    );
+      });
+    });
     return { calories: cals, protein: prot, carbs, fat };
   }, [meals]);
 
@@ -279,6 +298,8 @@ export default function HomeScreen() {
 
   const renderMealCard = (key: MealKey) => {
     const meta = mealMetadata[key];
+    if (!meta) return null; // Defensive check
+
     const mealFoods: EatenFood[] = meals[key] || [];
     const mealCals = mealFoods.reduce((sum, f) => sum + (f.calories || 0), 0);
     const MealIcon = getMealIcon(meta.icon);
@@ -547,7 +568,23 @@ export default function HomeScreen() {
           </TouchableOpacity>
         </View>
 
-        {Object.keys(mealMetadata).map((key) => renderMealCard(key as MealKey))}
+        {Object.keys(mealMetadata)
+          .filter((key) => key !== "free_meal")
+          .map((key) => renderMealCard(key as MealKey))}
+
+        {(() => {
+          const hasItems = meals["free_meal"]?.length > 0;
+          const isWeekend = (() => {
+            const d = new Date(currentDate + "T12:00:00").getDay();
+            return d === 0 || d === 6 || (d === 5 && new Date().getHours() >= 16);
+          })();
+          const shouldShowEmpty = freeMealDecision === "yes" && isWeekend;
+
+          if (hasItems || shouldShowEmpty) {
+            return renderMealCard("free_meal");
+          }
+          return null;
+        })()}
 
         {/* Hydration Section */}
         <View style={styles.sectionHeader}>

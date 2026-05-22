@@ -14,25 +14,33 @@ interface PDFData {
   metabolismEnabled: boolean;
   cycleCount: number;
   lastWeight?: number | null;
+  mealMetadata?: any;
 }
 
 export const generateWeeklyPDF = async (data: PDFData) => {
   try {
-    const activeDays = data.historyData.filter((d: any) => d.calories > 0);
+    const todayKey = getLocalDateString();
+    const historyExcludingToday = data.historyData.filter((d: any) => d.dateKey !== todayKey);
+    const activeDays = historyExcludingToday.filter((d: any) => d.calories > 0);
+    
     const avgCalories = activeDays.length > 0 ? Math.round(activeDays.reduce((s:number,d:any)=>s+d.calories,0) / activeDays.length) : 0;
     const avgExercises = activeDays.length > 0 ? Math.round(activeDays.reduce((s:number,d:any)=>s+d.exercises,0) / activeDays.length) : 0;
     
     const avgProtein = activeDays.length > 0 ? Math.round(activeDays.reduce((s:number,d:any)=>s+(d.protein || 0),0) / activeDays.length) : 0;
     const avgCarbs = activeDays.length > 0 ? Math.round(activeDays.reduce((s:number,d:any)=>s+(d.carbs || 0),0) / activeDays.length) : 0;
     const avgFat = activeDays.length > 0 ? Math.round(activeDays.reduce((s:number,d:any)=>s+(d.fat || 0),0) / activeDays.length) : 0;
-    const totalAvgMacros = avgProtein + avgCarbs + avgFat;
     
-    // Macro ratios
-    const pPct = totalAvgMacros > 0 ? Math.round((avgProtein / totalAvgMacros) * 100) : 0;
-    const cPct = totalAvgMacros > 0 ? Math.round((avgCarbs / totalAvgMacros) * 100) : 0;
-    const fPct = totalAvgMacros > 0 ? (100 - pPct - cPct) : 0; // Ensure sum is exactly 100%
+    // Macro ratios (Calorie-based: P=4, C=4, F=9)
+    const pCals = avgProtein * 4;
+    const cCals = avgCarbs * 4;
+    const fCals = avgFat * 9;
+    const totalCalsFromMacros = pCals + cCals + fCals;
+    
+    const pPct = totalCalsFromMacros > 0 ? Math.round((pCals / totalCalsFromMacros) * 100) : 0;
+    const cPct = totalCalsFromMacros > 0 ? Math.round((cCals / totalCalsFromMacros) * 100) : 0;
+    const fPct = totalCalsFromMacros > 0 ? (100 - pPct - cPct) : 0;
 
-    // Physiological accumulated balance
+    // Physiological accumulated balance (excluding today)
     const totalBalance = activeDays.reduce((sum: number, d: any) => {
       const dailyBal = d.calories - (data.maintenanceCalories + d.exercises);
       return sum + dailyBal;
@@ -45,9 +53,11 @@ export const generateWeeklyPDF = async (data: PDFData) => {
       : `Ganho estimado de ≈ ${estimatedWeightChange.toFixed(2)} kg de gordura`;
 
     // Consistency highlights
-    const daysOnCalorieTarget = activeDays.filter((d: any) => 
-      Math.abs(d.calories - data.targets.calories) <= data.targets.calories * 0.08
-    ).length;
+    const activeDaysIncludingToday = data.historyData.filter((d: any) => d.calories > 0);
+    const daysOnCalorieTarget = activeDaysIncludingToday.filter((d: any) => {
+      const adjustedTarget = data.targets.calories + (d.exercises || 0);
+      return Math.abs(d.calories - adjustedTarget) <= adjustedTarget * 0.08;
+    }).length;
     const daysOnWaterTarget = data.historyData.filter((d: any) => 
       d.water >= data.targets.water
     ).length;
@@ -138,10 +148,15 @@ export const generateWeeklyPDF = async (data: PDFData) => {
       const totalP = day.protein || 0;
       const totalC = day.carbs || 0;
       const totalF = day.fat || 0;
-      const totalMacros = totalP + totalC + totalF;
-      const dpPct = totalMacros > 0 ? Math.round((totalP / totalMacros) * 100) : 0;
-      const dcPct = totalMacros > 0 ? Math.round((totalC / totalMacros) * 100) : 0;
-      const dfPct = totalMacros > 0 ? (100 - dpPct - dcPct) : 0;
+      
+      const pCals = totalP * 4;
+      const cCals = totalC * 4;
+      const fCals = totalF * 9;
+      const dayTotalCalsFromMacros = pCals + cCals + fCals;
+      
+      const dpPct = dayTotalCalsFromMacros > 0 ? Math.round((pCals / dayTotalCalsFromMacros) * 100) : 0;
+      const dcPct = dayTotalCalsFromMacros > 0 ? Math.round((cCals / dayTotalCalsFromMacros) * 100) : 0;
+      const dfPct = dayTotalCalsFromMacros > 0 ? (100 - dpPct - dcPct) : 0;
 
       const dayBalance = day.calories - (data.maintenanceCalories + day.exercises);
 
@@ -186,21 +201,24 @@ export const generateWeeklyPDF = async (data: PDFData) => {
             `;
             
             day.mealsDetail.forEach((meal: any) => {
-               const mealNameMap: Record<string, string> = { breakfast: 'Café da Manhã', lunch: 'Almoço', snacks: 'Lanches', dinner: 'Jantar' };
-               const mealColorMap: Record<string, string> = { breakfast: '#4ADE80', lunch: '#60A5FA', dinner: '#8FAEEB', snacks: '#FBBF24' };
-               const mealAlias = mealNameMap[meal.mealKey] || meal.mealKey;
-               const mealColor = mealColorMap[meal.mealKey] || '#94A3B8';
+               const mealNameMap: Record<string, string> = { breakfast: 'Café da Manhã', lunch: 'Almoço', snacks: 'Lanches', dinner: 'Jantar', free_meal: 'Refeição Livre' };
+               const mealColorMap: Record<string, string> = { breakfast: '#4ADE80', lunch: '#60A5FA', dinner: '#8FAEEB', snacks: '#FBBF24', free_meal: '#F87171' };
+               
+               const mealInfo = data.mealMetadata?.[meal.mealKey];
+               const mealAlias = mealInfo?.name || mealNameMap[meal.mealKey] || meal.mealKey;
+               const mealColor = mealInfo?.color || mealColorMap[meal.mealKey] || '#94A3B8';
+               const isFree = meal.mealKey === 'free_meal';
                
                const mealCalories = meal.foods.reduce((s: number, f: any) => s + f.calories, 0);
                
                detailSection += `
-                <div style="border: 1px solid #F1F5F9; border-radius: 6px; padding: 10px; background-color: #F8FAFC; page-break-inside: avoid; margin-bottom: 12px;">
-                  <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed #E2E8F0; padding-bottom: 4px; margin-bottom: 6px;">
+                <div style="border: 1px solid ${isFree ? '#FECACA' : '#F1F5F9'}; border-radius: 6px; padding: 10px; background-color: ${isFree ? '#FEF2F2' : '#F8FAFC'}; page-break-inside: avoid; margin-bottom: 12px;">
+                  <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed ${isFree ? '#FCA5A5' : '#E2E8F0'}; padding-bottom: 4px; margin-bottom: 6px;">
                     <div style="display: flex; align-items: center; gap: 6px;">
                       <div style="width: 8px; height: 8px; border-radius: 4px; background-color: ${mealColor};"></div>
-                      <span style="font-weight: 700; color: #334155; font-size: 12px; text-transform: uppercase;">${mealAlias}</span>
+                      <span style="font-weight: 700; color: ${isFree ? '#B91C1C' : '#334155'}; font-size: 12px; text-transform: uppercase;">${mealAlias}${isFree ? ' 🎁' : ''}</span>
                     </div>
-                    <span style="font-size: 11px; font-weight: 600; color: #475569;">${mealCalories} kcal</span>
+                    <span style="font-size: 11px; font-weight: 600; color: ${isFree ? '#B91C1C' : '#475569'};">${mealCalories} kcal (Isenta)</span>
                   </div>
                   <ul style="margin: 0; padding-left: 0; list-style: none;">
                `;

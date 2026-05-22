@@ -1,5 +1,6 @@
 import { SettingsService } from "../database/services/SettingsService";
 import { DiaryService } from "../database/services/DiaryService";
+import { MealService } from "../database/services/MealService";
 
 import {
   Brain,
@@ -102,10 +103,10 @@ function CaloriesBarChart({
   const { theme } = useTheme();
   const styles = getStyles(theme);
   const displayData = data.slice(-7);
-  
+
   // Calculate net calories (Consumo - Exercícios) for plotting
   const getNet = (d: DayData) => Math.max(0, d.calories - d.exercises);
-  
+
   const maxVal = Math.max(...displayData.map(getNet), target, 1);
   const barW = (CHART_W - (displayData.length - 1) * 6) / displayData.length;
   const targetY = CHART_H - (target / maxVal) * CHART_H;
@@ -488,7 +489,14 @@ function WeightEMAChart({ points }: { points: WeightPoint[] }) {
 export default function StatsScreen() {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
-  const { targets, setTargets, metabolismEnabled, weightHistory, addWeightEntry } = useMacros();
+  const { 
+    targets, 
+    setTargets, 
+    metabolismEnabled, 
+    weightHistory, 
+    addWeightEntry,
+    mealMetadata 
+  } = useMacros();
   const styles = getStyles(theme);
 
   const [period, setPeriod] = useState<Period>("7D");
@@ -498,6 +506,7 @@ export default function StatsScreen() {
   const [generatingPDF, setGeneratingPDF] = useState(false);
   const [userName, setUserName] = useState("Usuário");
   const [profile, setProfile] = useState<any>(null);
+
   // ── Weight entry state ──────────────────────────────────────────
   const [weightInput, setWeightInput] = useState("");
   const [weightSaved, setWeightSaved] = useState(false);
@@ -505,9 +514,13 @@ export default function StatsScreen() {
   useEffect(() => {
     SettingsService.getSetting('user_profile').then(res => {
        if (res) {
-          const parsed = JSON.parse(res);
-          setProfile(parsed);
-          if (parsed.name) setUserName(parsed.name);
+          try {
+            const parsed = JSON.parse(res);
+            setProfile(parsed);
+            if (parsed.name) setUserName(parsed.name);
+          } catch (e) {
+            console.error("StatsScreen: profile parse error", e);
+          }
        }
     })
   }, []);
@@ -521,10 +534,11 @@ export default function StatsScreen() {
     }
 
     if (profile) {
-      const weight = parseFloat(profile.weightKg);
-      const height = parseFloat(profile.heightCm);
-      const age = parseInt(profile.age);
-      if (weight && height && age) {
+      const weight = parseFloat(String(profile.weightKg || "").replace(",", "."));
+      const height = parseFloat(String(profile.heightCm || "").replace(",", "."));
+      const age = parseInt(String(profile.age || ""), 10);
+
+      if (!isNaN(weight) && !isNaN(height) && !isNaN(age)) {
         const bmr =
           profile.sex === "male"
             ? 10 * weight + 6.25 * height - 5 * age + 5
@@ -561,6 +575,7 @@ export default function StatsScreen() {
           metabolismEnabled: metabolism.enabled,
           cycleCount: metabolism.cycleCount,
           lastWeight: lw,
+          mealMetadata, 
        });
     } catch (e) {
        console.error("PDF Fail", e);
@@ -568,7 +583,6 @@ export default function StatsScreen() {
        setGeneratingPDF(false);
     }
   };
-
   // ── Load historical data ──────────────────
   const loadHistory = useCallback(async (p: Period) => {
     setLoading(true);
@@ -584,18 +598,43 @@ export default function StatsScreen() {
           let protein = 0;
           let carbs = 0;
           let fat = 0;
-          
+
+          // Group by category for PDF
+          const mealsGrouped: Record<string, any> = {};
+
           eatenFoods.forEach((f) => {
             const amount = f.amountGrams || 0;
             const cals = Math.ceil((f.caloriesPer100 || 0) * (amount / 100));
-            calories += cals;
-            protein += Math.round(((f.proteinPer100 || 0) * amount) / 100);
-            carbs += Math.round(((f.carbsPer100 || 0) * amount) / 100);
-            fat += Math.round(((f.fatPer100 || 0) * amount) / 100);
+            const prot = Math.round(((f.proteinPer100 || 0) * amount) / 100);
+            const carb = Math.round(((f.carbsPer100 || 0) * amount) / 100);
+            const fat_val = Math.round(((f.fatPer100 || 0) * amount) / 100);
+
+            // Exclude Free Meal from calorie and macro totals (Requested behavior)
+            if (f.mealCategoryId !== "free_meal") {
+              calories += cals;
+              protein += prot;
+              carbs += carb;
+              fat += fat_val;
+            }
+
+            if (!mealsGrouped[f.mealCategoryId]) {
+              mealsGrouped[f.mealCategoryId] = {
+                mealKey: f.mealCategoryId,
+                foods: []
+              };
+            }
+            mealsGrouped[f.mealCategoryId].foods.push({
+              name: f.foodName,
+              amountGrams: amount,
+              calories: cals,
+              protein: prot,
+              carbs: carb,
+              fat: fat_val
+            });
           });
-          
+
           const water = await DiaryService.getWaterIntake(key);
-          
+
           let exercises = 0;
           const dailyExercises = await DiaryService.getExercises(key);
           dailyExercises.forEach((e) => {
@@ -607,7 +646,7 @@ export default function StatsScreen() {
             p === "7D"
               ? WEEK_LABELS[dayOfWeek]
               : `${date.getDate()}/${date.getMonth() + 1}`;
-          
+
           return { 
             dateKey: key, 
             label, 
@@ -617,7 +656,7 @@ export default function StatsScreen() {
             fat, 
             water, 
             exercises, 
-            mealsDetail: [] // Meals detail could be expanded if needed but keeping it simple for now
+            mealsDetail: Object.values(mealsGrouped)
           };
         } catch (e) {
           console.error("Stats: failed to load for day", key, e);
@@ -646,7 +685,7 @@ export default function StatsScreen() {
     // Filtra o histórico visual apenas para o período selecionado
     const pCount = p === "7D" ? 7 : p === "15D" ? 15 : 30;
     setHistoryData(results.slice(-pCount));
-    
+
     setLoading(false);
   }, []);
 
@@ -655,29 +694,39 @@ export default function StatsScreen() {
   }, [period, loadHistory]);
 
   // ── Derived stats ─────────────────────────
+  const todayKey = getLocalDateString();
+  const historyExcludingToday = historyData.filter(d => d.dateKey !== todayKey);
+  
   const daysWithData = historyData.filter((d) => d.calories > 0 || d.water > 0);
   const totalCalories = historyData.reduce((s, d) => s + d.calories, 0);
   const totalWater = historyData.reduce((s, d) => s + d.water, 0);
   
-  const activeDaysCount = historyData.filter(d => d.calories > 0).length;
-  const avgCalories = activeDaysCount > 0 ? Math.round(totalCalories / activeDaysCount) : 0;
+  // Use historyExcludingToday for averages and balance to avoid partial data from today
+  const activeDaysExToday = historyExcludingToday.filter(d => d.calories > 0);
+  const activeDaysCount = activeDaysExToday.length;
+  const totalCaloriesExToday = activeDaysExToday.reduce((s, d) => s + d.calories, 0);
+  const avgCalories = activeDaysCount > 0 ? Math.round(totalCaloriesExToday / activeDaysCount) : 0;
   
-  const waterDaysCount = historyData.filter(d => d.water > 0).length;
-  const avgWater = waterDaysCount > 0 ? Math.round(totalWater / waterDaysCount) : 0;
+  const waterDaysExToday = historyExcludingToday.filter(d => d.water > 0);
+  const waterDaysCount = waterDaysExToday.length;
+  const totalWaterExToday = waterDaysExToday.reduce((s, d) => s + d.water, 0);
+  const avgWater = waterDaysCount > 0 ? Math.round(totalWaterExToday / waterDaysCount) : 0;
 
-  const weeklyBalance = historyData.reduce(
+  const weeklyBalance = historyExcludingToday.reduce(
     (s, d) => s + (d.calories > 0 ? (d.calories - (maintenanceCalories + d.exercises)) : 0),
     0
   );
   
+  // Consistency still includes today as a potential logged day
+  const totalActiveDaysCount = historyData.filter(d => d.calories > 0).length;
+  const consistency =
+    historyData.length > 0
+      ? Math.round((totalActiveDaysCount / historyData.length) * 100)
+      : 0;
+
   const daysOnTarget = historyData.filter(
     (d) => d.calories > 0 && Math.abs(d.calories - (targets.calories + d.exercises)) <= (targets.calories + d.exercises) * 0.08
   ).length;
-  
-  const consistency =
-    historyData.length > 0
-      ? Math.round((activeDaysCount / historyData.length) * 100)
-      : 0;
 
   // ── Weight entry handler ────────────────────────────────────────
   const handleSaveWeight = async () => {

@@ -182,6 +182,7 @@ const DEFAULT_MEAL_METADATA: MealMetadata = {
   lunch: { name: "Almoço", color: "#60A5FA", icon: "UtensilsCrossed" },
   dinner: { name: "Jantar", color: "#8FAEEB", icon: "Moon" },
   snacks: { name: "Lanches", color: "#FBBF24", icon: "Cookie" },
+  free_meal: { name: "Refeição Livre", color: "#F87171", icon: "Pizza" },
 };
 
 interface Props {
@@ -341,16 +342,13 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
       setMetabolismEnabled(metabolismStored === "true");
 
       const storedMeta = await MealService.getAllCategories();
-      let currentMeta: MealMetadata = {};
+      let currentMeta: MealMetadata = { ...DEFAULT_MEAL_METADATA };
       if (storedMeta.length > 0) {
         storedMeta.forEach(cat => {
           currentMeta[cat.id] = { name: cat.name, color: cat.color, icon: cat.icon };
         });
-        setMealMetadata(currentMeta);
-      } else {
-        currentMeta = DEFAULT_MEAL_METADATA;
-        setMealMetadata(currentMeta);
       }
+      setMealMetadata(currentMeta);
 
       const dailyLog = await DiaryService.getDailyLog(currentDate);
       if (dailyLog) {

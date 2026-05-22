@@ -1,4 +1,4 @@
-import { Flame, Pizza, RotateCcw, Sparkles, TrendingDown, TrendingUp } from "lucide-react-native";
+import { Flame, Pizza, RotateCcw, Sparkles, TrendingDown, TrendingUp, Plus } from "lucide-react-native";
 import React, { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useMacros } from "../context/MacrosContext";
@@ -6,6 +6,7 @@ import { useTheme } from "../context/ThemeContext";
 import { getLocalDateString } from "../utils/dateUtils";
 import { SettingsService } from "../database/services/SettingsService";
 import { DiaryService } from "../database/services/DiaryService";
+import { useNavigation } from "@react-navigation/native";
 
 interface FreeMealCardProps {
   // Pass meals or exercise updates to trigger recalculation
@@ -14,24 +15,21 @@ interface FreeMealCardProps {
 
 export default function FreeMealCard({ triggerCalc }: FreeMealCardProps) {
   const { theme } = useTheme();
-  const { targets } = useMacros();
+  const { targets, currentDate } = useMacros();
+  const navigation = useNavigation<any>();
   const styles = getStyles(theme);
 
   const [loading, setLoading] = useState(true);
   const [weeklyBalance, setWeeklyBalance] = useState<number>(0);
   const [activeDays, setActiveDays] = useState<number>(0);
   const [decision, setDecision] = useState<"yes" | "no" | null>(null);
-  const [showTestMode, setShowTestMode] = useState(false);
   const [isTestActive, setIsTestActive] = useState(false);
+  const [isLogged, setIsLogged] = useState(false);
 
   // Get Friday of the current week (Monday-Sunday cycle)
   const getFridayOfCurrentWeek = (date: Date = new Date()): string => {
     const result = new Date(date);
     const day = result.getDay();
-    // 0 is Sunday, 1 is Monday, ..., 6 is Saturday.
-    // If today is Sunday (0), the Friday was 2 days ago (-2).
-    // If today is Saturday (6), the Friday was 1 day ago (-1).
-    // If today is Monday (1), the Friday is 4 days ahead (+4).
     const diff = 5 - (day === 0 ? 7 : day);
     result.setDate(result.getDate() + diff);
     return getLocalDateString(result);
@@ -39,76 +37,105 @@ export default function FreeMealCard({ triggerCalc }: FreeMealCardProps) {
 
   const fridayDate = getFridayOfCurrentWeek();
   const decisionKey = `free_meal_decision_${fridayDate}`;
+  const viewCountKey = `free_meal_view_count_${fridayDate}`;
+
+  const getWeekendDates = (fridayDateStr: string): string[] => {
+    const [y, m, d] = fridayDateStr.split("-").map(Number);
+    const friday = new Date(y, m - 1, d);
+    const dates: string[] = [];
+    for (let i = 0; i <= 2; i++) {
+      const day = new Date(friday);
+      day.setDate(friday.getDate() + i);
+      dates.push(getLocalDateString(day));
+    }
+    return dates;
+  };
 
   // Get Monday to Friday date keys for the current week
   const getWeekDaysUpToFriday = (fridayDateStr: string): string[] => {
     const [y, m, d] = fridayDateStr.split("-").map(Number);
-    const friday = new Date(Date.UTC(y, m - 1, d));
+    const friday = new Date(y, m - 1, d);
     const dates: string[] = [];
-    // Subtract 4 to 0 days to get Mon, Tue, Wed, Thu, Fri
     for (let i = 4; i >= 0; i--) {
       const day = new Date(friday);
-      day.setUTCDate(friday.getUTCDate() - i);
-      const year = day.getUTCFullYear();
-      const month = String(day.getUTCMonth() + 1).padStart(2, "0");
-      const date = String(day.getUTCDate()).padStart(2, "0");
-      dates.push(`${year}-${month}-${date}`);
+      day.setDate(friday.getDate() - i);
+      dates.push(getLocalDateString(day));
     }
     return dates;
   };
 
   // Determine if prompt should be visible
   const checkTimeVisibility = (): boolean => {
-    if (isTestActive) return true;
-
     const now = new Date();
-    const dayOfWeek = now.getDay(); // 0 is Sunday, 5 is Friday, 6 is Saturday
+    const dayOfWeek = now.getDay();
     const hour = now.getHours();
-
-    // Visible on Friday from 18:00 onwards, and all day Saturday and Sunday
-    return (dayOfWeek === 5 && hour >= 18) || dayOfWeek === 6 || dayOfWeek === 0;
+    return (dayOfWeek === 5 && hour >= 16) || dayOfWeek === 6 || dayOfWeek === 0;
   };
 
-  const isVisible = checkTimeVisibility();
+  const isVisible = checkTimeVisibility() || isTestActive;
+
+  // Track if this component has been "seen" in this session to increment count only once
+  const [hasBeenCounted, setHasBeenCounted] = useState(false);
+  const [sessionLimitReached, setSessionLimitReached] = useState(false);
 
   // Load decision and calculate weekly balance
   const loadData = async () => {
     try {
       setLoading(true);
 
-      // 1. Load user decision from SQLite
       const savedDecision = await SettingsService.getSetting(decisionKey);
       setDecision(savedDecision as "yes" | "no" | null);
 
-      // 2. Load profile from SQLite (it's stored as a JSON string in settings)
-      const storedProfile = await SettingsService.getSetting("user_profile");
-      let maintenance = targets.calories;
+      // Session Limit Logic
+      const viewCountStr = await SettingsService.getSetting(viewCountKey);
+      const viewCount = parseInt(viewCountStr || "0");
+      
+      if (viewCount >= 3 && !savedDecision) {
+        setSessionLimitReached(true);
+      }
 
-      if (storedProfile) {
-        const profile = JSON.parse(storedProfile);
-        const weight = parseFloat(profile.weightKg);
-        const height = parseFloat(profile.heightCm);
-        const age = parseInt(profile.age);
-
-        if (weight && height && age) {
-          const bmr =
-            profile.sex === "male"
-              ? 10 * weight + 6.25 * height - 5 * age + 5
-              : 10 * weight + 6.25 * height - 5 * age - 161;
-
-          const factors: Record<string, number> = {
-            sedentary: 1.2,
-            light: 1.375,
-            moderate: 1.55,
-            active: 1.725,
-            veryActive: 1.9,
-          };
-          const factor = factors[profile.activityLevel] || 1.55;
-          maintenance = Math.ceil(bmr * factor);
+      if (!hasBeenCounted && isVisible && !isTestActive) {
+        const newCount = viewCount + 1;
+        await SettingsService.setSetting(viewCountKey, String(newCount));
+        setHasBeenCounted(true);
+        if (newCount > 3 && !savedDecision) {
+          setSessionLimitReached(true);
         }
       }
 
-      // 3. Compute calorie balance for Mon-Fri using SQLite
+      const storedProfile = await SettingsService.getSetting("user_profile");
+      let maintenance = Number(targets.calories) || 2000;
+
+      if (storedProfile) {
+        try {
+          const profile = JSON.parse(storedProfile);
+          if (profile) {
+            const weight = parseFloat(profile.weightKg);
+            const height = parseFloat(profile.heightCm);
+            const age = parseInt(profile.age);
+
+            if (!isNaN(weight) && !isNaN(height) && !isNaN(age)) {
+              const bmr =
+                profile.sex === "male"
+                  ? 10 * weight + 6.25 * height - 5 * age + 5
+                  : 10 * weight + 6.25 * height - 5 * age - 161;
+
+              const factors: Record<string, number> = {
+                sedentary: 1.2,
+                light: 1.375,
+                moderate: 1.55,
+                active: 1.725,
+                veryActive: 1.9,
+              };
+              const factor = factors[profile.activityLevel] || 1.55;
+              maintenance = Math.ceil(bmr * factor);
+            }
+          }
+        } catch (parseErr) {
+          console.error("[FreeMealCard] Profile parse error", parseErr);
+        }
+      }
+
       const weekDates = getWeekDaysUpToFriday(fridayDate);
       let balanceSum = 0;
       let loggedDays = 0;
@@ -116,31 +143,45 @@ export default function FreeMealCard({ triggerCalc }: FreeMealCardProps) {
       for (const dateKey of weekDates) {
         const dailyLog = await DiaryService.getDailyLog(dateKey);
         if (dailyLog) {
-          // Fetch eaten foods for this day
           const eatenFoods = await DiaryService.getEatenFoods(dateKey);
           let consumed = 0;
-          eatenFoods.forEach((f) => {
-            const amount = f.amountGrams || 0;
-            const cals = Math.ceil((f.caloriesPer100 || 0) * (amount / 100));
-            consumed += cals;
-          });
+          if (Array.isArray(eatenFoods)) {
+            eatenFoods.forEach((f) => {
+              if (f.mealCategoryId === "free_meal") return;
+              const amount = Number(f.amountGrams) || 0;
+              const calsPer100 = Number(f.caloriesPer100) || 0;
+              consumed += Math.ceil(calsPer100 * (amount / 100));
+            });
+          }
 
-          // Fetch exercises
           let exerciseCals = 0;
           const dailyExercises = await DiaryService.getExercises(dateKey);
-          dailyExercises.forEach((e) => {
-            exerciseCals += e.calories || 0;
-          });
+          if (Array.isArray(dailyExercises)) {
+            dailyExercises.forEach((e) => {
+              exerciseCals += Number(e.calories) || 0;
+            });
+          }
 
-          // Balance for the day = consumed - (maintenance + exercises)
-          const dayBalance = consumed - (maintenance + exerciseCals);
-          balanceSum += dayBalance;
+          balanceSum += consumed - (maintenance + exerciseCals);
           loggedDays++;
         }
       }
 
-      setWeeklyBalance(balanceSum);
+      setWeeklyBalance(isNaN(balanceSum) ? 0 : balanceSum);
       setActiveDays(loggedDays);
+
+      // Check if logged in weekend
+      const weekendDates = getWeekendDates(fridayDate);
+      let logged = false;
+      for (const d of weekendDates) {
+        const foods = await DiaryService.getEatenFoods(d);
+        if (foods.some(f => f.mealCategoryId === "free_meal")) {
+          logged = true;
+          break;
+        }
+      }
+      setIsLogged(logged);
+
     } catch (e) {
       console.error("[FreeMealCard] loadData error", e);
     } finally {
@@ -150,9 +191,8 @@ export default function FreeMealCard({ triggerCalc }: FreeMealCardProps) {
 
   useEffect(() => {
     loadData();
-  }, [triggerCalc, isTestActive, decisionKey]);
+  }, [triggerCalc, isTestActive, decisionKey, currentDate]);
 
-  // Handle decisions
   const handleDecision = async (choice: "yes" | "no") => {
     try {
       setDecision(choice);
@@ -171,17 +211,49 @@ export default function FreeMealCard({ triggerCalc }: FreeMealCardProps) {
     }
   };
 
-  if (!isVisible) {
-    // Hidden during Mon-Thu, but show a tiny toggle in development/testing if user is long pressing somewhere
-    // Or we can just render null. Render null is correct.
-    return null;
+  const handleLog = () => {
+    navigation.navigate("Search", { 
+      mealKey: "free_meal", 
+      mealName: "Refeição Livre" 
+    });
+  };
+
+  if (!isVisible && !isTestActive) {
+    return (
+      <View style={{ marginBottom: theme.spacing.m, alignItems: 'center' }}>
+        <TouchableOpacity
+          onPress={() => setIsTestActive(true)}
+          style={{
+            paddingHorizontal: 12,
+            paddingVertical: 6,
+            borderRadius: theme.borderRadius.s,
+            backgroundColor: theme.colors.surfaceElevated,
+            borderWidth: 1,
+            borderColor: theme.colors.borderLight,
+          }}
+        >
+          <Text style={{ fontSize: 10, color: theme.colors.textMuted, fontWeight: '700' }}>
+            Testar Refeição Livre (Dev)
+          </Text>
+        </TouchableOpacity>
+      </View>
+    );
   }
 
+  // Once logged, we don't show the prompt anymore in the main dashboard area
+  if (isLogged && !isTestActive) return null;
+
+  // If a decision is made, hide the top card. The list will handle showing the slot if "yes".
+  if (decision && !isTestActive) return null;
+
+  // If the user has seen it 3 times and hasn't made a decision, hide it to not pollute
+  if (sessionLimitReached && !decision && !isTestActive) return null;
+
   const isDeficit = weeklyBalance <= 0;
+  const absBalance = Math.abs(weeklyBalance || 0);
 
   return (
     <View style={styles.card}>
-      {/* Dev Toggle Button */}
       <View style={styles.devToggleRow}>
         <TouchableOpacity
           onPress={() => setIsTestActive(!isTestActive)}
@@ -189,7 +261,7 @@ export default function FreeMealCard({ triggerCalc }: FreeMealCardProps) {
           activeOpacity={0.7}
         >
           <Text style={styles.devBtnText}>
-            {isTestActive ? "Mock Ativo (Sexta 18:00)" : "Testar Tela"}
+            {isTestActive ? "Mock Ativo" : "Testar Tela"}
           </Text>
         </TouchableOpacity>
       </View>
@@ -200,128 +272,70 @@ export default function FreeMealCard({ triggerCalc }: FreeMealCardProps) {
           <Text style={styles.loaderText}>Processando saldo semanal...</Text>
         </View>
       ) : (
-        <>
-          {decision === null && (
-            <View style={styles.content}>
-              <View style={styles.headerRow}>
-                <View style={[styles.iconBg, { backgroundColor: theme.colors.primaryGlow }]}>
-                  <Pizza size={22} color={theme.colors.primary} />
-                </View>
-                <View style={styles.headerTexts}>
-                  <Text style={styles.title}>Refeição Livre da Semana?</Text>
-                  <Text style={styles.subtitle}>Balanço acumulado de Segunda a Sexta</Text>
-                </View>
-              </View>
+        <View style={styles.content}>
+          <View style={styles.headerRow}>
+            <View style={[styles.iconBg, { backgroundColor: theme.colors.primaryGlow }]}>
+              <Pizza size={22} color={theme.colors.primary} />
+            </View>
+            <View style={styles.headerTexts}>
+              <Text style={styles.title}>Refeição Livre da Semana?</Text>
+              <Text style={styles.subtitle}>Balanço acumulado de Segunda a Sexta</Text>
+            </View>
+          </View>
 
-              <View style={styles.balanceRow}>
-                <View style={styles.balanceBadgeContainer}>
-                  {isDeficit ? (
-                    <View style={[styles.balanceBadge, { backgroundColor: theme.colors.success + "22" }]}>
-                      <TrendingDown size={14} color={theme.colors.success} style={{ marginRight: 4 }} />
-                      <Text style={[styles.balanceText, { color: theme.colors.success }]}>
-                        Deficit Acumulado
-                      </Text>
-                    </View>
-                  ) : (
-                    <View style={[styles.balanceBadge, { backgroundColor: theme.colors.calories + "22" }]}>
-                      <TrendingUp size={14} color={theme.colors.calories} style={{ marginRight: 4 }} />
-                      <Text style={[styles.balanceText, { color: theme.colors.calories }]}>
-                        Superavit Acumulado
-                      </Text>
-                    </View>
-                  )}
-                </View>
-                <View style={styles.balanceValueContainer}>
-                  <Text style={[styles.balanceValue, { color: isDeficit ? theme.colors.success : theme.colors.calories }]}>
-                    {isDeficit ? "" : "+"}
-                    {weeklyBalance.toLocaleString()}
+          <View style={styles.balanceRow}>
+            <View style={styles.balanceBadgeContainer}>
+              {isDeficit ? (
+                <View style={[styles.balanceBadge, { backgroundColor: theme.colors.success + "22" }]}>
+                  <TrendingDown size={14} color={theme.colors.success} style={{ marginRight: 4 }} />
+                  <Text style={[styles.balanceText, { color: theme.colors.success }]}>
+                    Deficit Acumulado
                   </Text>
-                  <Text style={styles.balanceUnit}>kcal</Text>
                 </View>
-              </View>
-
-              <Text style={styles.description}>
-                {isDeficit
-                  ? `Parabéns! Você acumulou um déficit físico de ${Math.abs(weeklyBalance).toLocaleString()} kcal nos últimos ${activeDays} dias registrados. Quer fazer uma refeição livre neste final de semana?`
-                  : `Você registrou um saldo positivo de ${weeklyBalance.toLocaleString()} kcal nesta semana. Deseja realizar uma refeição livre mesmo assim ou prefere manter o foco?`}
-              </Text>
-
-              <View style={styles.btnRow}>
-                <TouchableOpacity
-                  style={[styles.btn, { backgroundColor: theme.colors.primary }]}
-                  onPress={() => handleDecision("yes")}
-                  activeOpacity={0.8}
-                >
-                  <Pizza size={16} color="#fff" style={{ marginRight: 6 }} />
-                  <Text style={styles.btnText}>Sim, fazer! 🍕</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[styles.btn, { backgroundColor: theme.colors.surfaceElevated, borderWidth: 1, borderColor: theme.colors.borderLight }]}
-                  onPress={() => handleDecision("no")}
-                  activeOpacity={0.8}
-                >
-                  <Flame size={16} color={theme.colors.primary} style={{ marginRight: 6 }} />
-                  <Text style={[styles.btnText, { color: theme.colors.text }]}>Não, focar! 💪</Text>
-                </TouchableOpacity>
-              </View>
+              ) : (
+                <View style={[styles.balanceBadge, { backgroundColor: theme.colors.calories + "22" }]}>
+                  <TrendingUp size={14} color={theme.colors.calories} style={{ marginRight: 4 }} />
+                  <Text style={[styles.balanceText, { color: theme.colors.calories }]}>
+                    Superavit Acumulado
+                  </Text>
+                </View>
+              )}
             </View>
-          )}
-
-          {decision === "yes" && (
-            <View style={styles.content}>
-              <View style={styles.headerRow}>
-                <View style={[styles.iconBg, { backgroundColor: "#FBBF24" + "22" }]}>
-                  <Pizza size={22} color="#FBBF24" />
-                </View>
-                <View style={styles.headerTexts}>
-                  <Text style={[styles.title, { color: "#FBBF24" }]}>Refeição Livre Autorizada! 🎉</Text>
-                  <Text style={styles.subtitle}>Saldo até Sexta: {weeklyBalance.toLocaleString()} kcal</Text>
-                </View>
-              </View>
-
-              <Text style={styles.descriptionSelected}>
-                Aproveite o seu momento! Você trabalhou duro esta semana e o seu déficit de{" "}
-                <Text style={{ fontWeight: "700", color: theme.colors.success }}>
-                  {Math.abs(weeklyBalance).toLocaleString()} kcal
-                </Text>{" "}
-                lhe dá margem para curtir sem culpa. Lembre-se de voltar ao plano no próximo horário! 🍕✨
+            <View style={styles.balanceValueContainer}>
+              <Text style={[styles.balanceValue, { color: isDeficit ? theme.colors.success : theme.colors.calories }]}>
+                {isDeficit ? "" : "+"}
+                {(weeklyBalance || 0).toLocaleString()}
               </Text>
-
-              <TouchableOpacity style={styles.resetBtn} onPress={handleReset} activeOpacity={0.7}>
-                <RotateCcw size={12} color={theme.colors.textMuted} style={{ marginRight: 4 }} />
-                <Text style={styles.resetText}>Alterar Decisão</Text>
-              </TouchableOpacity>
+              <Text style={styles.balanceUnit}>kcal</Text>
             </View>
-          )}
+          </View>
 
-          {decision === "no" && (
-            <View style={styles.content}>
-              <View style={styles.headerRow}>
-                <View style={[styles.iconBg, { backgroundColor: theme.colors.success + "22" }]}>
-                  <Sparkles size={22} color={theme.colors.success} />
-                </View>
-                <View style={styles.headerTexts}>
-                  <Text style={[styles.title, { color: theme.colors.success }]}>Foco Total Mantido! 💪</Text>
-                  <Text style={styles.subtitle}>Saldo até Sexta: {weeklyBalance.toLocaleString()} kcal</Text>
-                </View>
-              </View>
+          <Text style={styles.description}>
+            {isDeficit
+              ? `Parabéns! Você acumulou um déficit físico de ${absBalance.toLocaleString()} kcal nos últimos ${activeDays} dias registrados. Quer fazer uma refeição livre neste final de semana?`
+              : `Você registrou um saldo positivo de ${(weeklyBalance || 0).toLocaleString()} kcal nesta semana. Deseja realizar uma refeição livre mesmo assim ou prefere manter o foco?`}
+          </Text>
 
-              <Text style={styles.descriptionSelected}>
-                Sensacional! Você optou por manter o foco total de 100% no plano esta semana. Seu saldo físico de{" "}
-                <Text style={{ fontWeight: "700", color: theme.colors.success }}>
-                  {Math.abs(weeklyBalance).toLocaleString()} kcal
-                </Text>{" "}
-                será totalmente convertido em resultados rápidos e sólidos. Continue firme! 🚀🔥
-              </Text>
+          <View style={styles.btnRow}>
+            <TouchableOpacity
+              style={[styles.btn, { backgroundColor: theme.colors.primary }]}
+              onPress={() => handleDecision("yes")}
+              activeOpacity={0.8}
+            >
+              <Pizza size={16} color="#fff" style={{ marginRight: 6 }} />
+              <Text style={styles.btnText}>Sim, fazer! 🍕</Text>
+            </TouchableOpacity>
 
-              <TouchableOpacity style={styles.resetBtn} onPress={handleReset} activeOpacity={0.7}>
-                <RotateCcw size={12} color={theme.colors.textMuted} style={{ marginRight: 4 }} />
-                <Text style={styles.resetText}>Alterar Decisão</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-        </>
+            <TouchableOpacity
+              style={[styles.btn, { backgroundColor: theme.colors.surfaceElevated, borderWidth: 1, borderColor: theme.colors.borderLight }]}
+              onPress={() => handleDecision("no")}
+              activeOpacity={0.8}
+            >
+              <Flame size={16} color={theme.colors.primary} style={{ marginRight: 6 }} />
+              <Text style={[styles.btnText, { color: theme.colors.text }]}>Não, focar! 💪</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
       )}
     </View>
   );
