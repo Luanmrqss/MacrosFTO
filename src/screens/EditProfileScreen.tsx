@@ -1,4 +1,3 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
     Check,
     CheckCircle2,
@@ -14,6 +13,7 @@ import * as Clipboard from "expo-clipboard";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import { useNavigation } from "@react-navigation/native";
+import { SettingsService } from "../database/services/SettingsService";
 import {
     Alert,
     KeyboardAvoidingView,
@@ -151,10 +151,10 @@ export default function EditProfileScreen() {
 
   const loadProfile = async () => {
     try {
-      const stored = await AsyncStorage.getItem("user_profile");
+      const stored = await SettingsService.getSetting("user_profile");
       if (stored) setProfile(JSON.parse(stored));
 
-      const ratios = await AsyncStorage.getItem("macro_ratios");
+      const ratios = await SettingsService.getSetting("macro_ratios");
       if (ratios) {
         const { p, c, f } = JSON.parse(ratios);
         setProteinRatio(String(p));
@@ -162,7 +162,7 @@ export default function EditProfileScreen() {
         setFatRatio(String(f));
       }
 
-      const targetsStored = await AsyncStorage.getItem("macro_targets");
+      const targetsStored = await SettingsService.getSetting("macro_targets");
       if (targetsStored) {
         const { water } = JSON.parse(targetsStored);
         if (water) {
@@ -270,8 +270,8 @@ export default function EditProfileScreen() {
     }
 
     try {
-      await AsyncStorage.setItem("user_profile", JSON.stringify(profile));
-      await AsyncStorage.setItem("macro_ratios", JSON.stringify({ p, c, f }));
+      await SettingsService.setSetting("user_profile", JSON.stringify(profile));
+      await SettingsService.setSetting("macro_ratios", JSON.stringify({ p, c, f }));
 
       const calories = estimatedCalories ?? 2000;
       await setTargets({
@@ -285,12 +285,7 @@ export default function EditProfileScreen() {
       const today = getLocalDateString();
       const weight = parseFloat(profile.weightKg);
       if (!isNaN(weight)) {
-        const historyStr = await AsyncStorage.getItem("weight_history");
-        let history = historyStr ? JSON.parse(historyStr) : [];
-        history = history.filter((h: any) => h.date !== today);
-        history.push({ date: today, weight });
-        if (history.length > 30) history = history.slice(-30);
-        await AsyncStorage.setItem("weight_history", JSON.stringify(history));
+        await SettingsService.addWeightEntry(today, weight);
       }
 
       setSaved(true);
@@ -746,7 +741,7 @@ export default function EditProfileScreen() {
                     style: "destructive",
                     onPress: async () => {
                       try {
-                        await AsyncStorage.clear();
+                        await SettingsService.resetDatabase();
                         showAlert(
                           "Dados apagados",
                           "Todos os seus dados foram removidos permanentemente.",

@@ -12,7 +12,7 @@ import CustomAlert, { AlertType } from "../components/CustomAlert";
 import { WeightPoint } from "../services/metabolismService";
 import { getLocalDateString } from "../utils/dateUtils";
 import { generateId } from "../utils/uuid";
-import { useAppMigrations } from "../database/client";
+import { db, useAppMigrations } from "../database/client";
 import { runLegacyMigration } from "../database/legacyMigration";
 import { FoodService } from "../database/services/FoodService";
 import { MealService } from "../database/services/MealService";
@@ -252,17 +252,17 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
 
   useEffect(() => {
     if (migrationsSuccess) {
+      // Run migration (which now includes internal logic to skip if already done)
       runLegacyMigration()
-        .then(() => MealService.cleanupDuplicateIngredients())
+        .then((didRun) => {
+           // Only run cleanup if a migration was actually performed
+           if (didRun) {
+             return MealService.cleanupDuplicateIngredients();
+           }
+        })
         .then(() => loadData());
     }
-  }, [migrationsSuccess]);
-
-  useEffect(() => {
-    if (migrationsSuccess) {
-      loadData();
-    }
-  }, [currentDate]);
+  }, [migrationsSuccess, currentDate]);
 
   const loadData = async () => {
     setIsLoading(true);
@@ -299,24 +299,46 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
           id: m.id,
           name: m.name,
           ingredients,
-          totalGrams: ingredients.reduce((acc, ing) => acc + ing.amountGrams, 0),
-          totalCalories: ingredients.reduce((acc, ing) => acc + (ing.caloriesPer100 * ing.amountGrams) / 100, 0),
-          totalProtein: ingredients.reduce((acc, ing) => acc + (ing.proteinPer100 * ing.amountGrams) / 100, 0),
-          totalCarbs: ingredients.reduce((acc, ing) => acc + (ing.carbsPer100 * ing.amountGrams) / 100, 0),
-          totalFat: ingredients.reduce((acc, ing) => acc + (ing.fatPer100 * ing.amountGrams) / 100, 0),
+          totalGrams: Math.round(ingredients.reduce((acc, ing) => acc + ing.amountGrams, 0)),
+          totalCalories: Math.round(ingredients.reduce((acc, ing) => acc + (ing.caloriesPer100 * ing.amountGrams) / 100, 0)),
+          totalProtein: Math.round(ingredients.reduce((acc, ing) => acc + (ing.proteinPer100 * ing.amountGrams) / 100, 0)),
+          totalCarbs: Math.round(ingredients.reduce((acc, ing) => acc + (ing.carbsPer100 * ing.amountGrams) / 100, 0)),
+          totalFat: Math.round(ingredients.reduce((acc, ing) => acc + (ing.fatPer100 * ing.amountGrams) / 100, 0)),
         };
       }));
 
-      const targetCals = await SettingsService.getSetting('target_calories');
-      if (targetCals) {
-        setTargetsState({
-          calories: Number(targetCals),
-          protein: Number(await SettingsService.getSetting('target_protein') || 150),
-          carbs: Number(await SettingsService.getSetting('target_carbs') || 200),
-          fat: Number(await SettingsService.getSetting('target_fat') || 65),
-          water: Number(await SettingsService.getSetting('target_water') || 2500),
-        });
+      // 1. Load targets from SQLite (Try JSON format first)
+      const targetsStored = await SettingsService.getSetting("macro_targets");
+      if (targetsStored) {
+        try {
+          const parsed = JSON.parse(targetsStored);
+          setTargetsState({
+            calories: Number(parsed.calories ?? 2000),
+            protein: Number(parsed.protein ?? 150),
+            carbs: Number(parsed.carbs ?? 200),
+            fat: Number(parsed.fat ?? 65),
+            water: Number(parsed.water ?? 2500),
+          });
+        } catch (e) {
+          console.error("Failed to parse macro_targets JSON", e);
+        }
+      } else {
+        // Fallback to individual keys for backward compatibility
+        const targetCals = await SettingsService.getSetting('target_calories');
+        if (targetCals) {
+          setTargetsState({
+            calories: Number(targetCals),
+            protein: Number(await SettingsService.getSetting('target_protein') || 150),
+            carbs: Number(await SettingsService.getSetting('target_carbs') || 200),
+            fat: Number(await SettingsService.getSetting('target_fat') || 65),
+            water: Number(await SettingsService.getSetting('target_water') || 2500),
+          });
+        }
       }
+
+      // 2. Load metabolism setting
+      const metabolismStored = await SettingsService.getSetting("metabolism_enabled");
+      setMetabolismEnabled(metabolismStored === "true");
 
       const storedMeta = await MealService.getAllCategories();
       let currentMeta: MealMetadata = {};
@@ -419,13 +441,13 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
 
     try {
       await SettingsService.addWeightEntry(date, weightKg);
-      // Profile sync could also move to a service, but keeping it here for now if it's still using AsyncStorage
-      const storedProfile = await AsyncStorage.getItem("user_profile");
+      // Profile sync - keep the current weight updated in user_profile setting
+      const storedProfile = await SettingsService.getSetting("user_profile");
       if (storedProfile) {
         const profile = JSON.parse(storedProfile);
         if (profile.weightKg !== String(weightKg)) {
           profile.weightKg = String(weightKg);
-          await AsyncStorage.setItem("user_profile", JSON.stringify(profile));
+          await SettingsService.setSetting("user_profile", JSON.stringify(profile));
         }
       }
     } catch (e) {
@@ -842,38 +864,75 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
 
   const exportData = async () => {
     try {
-      const allKeys = await AsyncStorage.getAllKeys();
-      // Filter for all relevant keys used in the app
-      const relevantKeys = allKeys.filter(
-        (key) =>
-          key === "user_profile" ||
-          key === "user_targets" ||
-          key === "macro_ratios" ||
-          key === "weight_history" ||
-          key === "meal_metadata" ||
-          key === "custom_foods" ||
-          key === "custom_meals_lib" ||
-          key.startsWith("daily_"),
-      );
-
-      const pairs = await AsyncStorage.multiGet(relevantKeys);
       const data: Record<string, any> = {};
 
-      pairs.forEach(([key, value]) => {
-        if (value) {
-          try {
-            data[key] = JSON.parse(value);
-          } catch (e) {
-            data[key] = value;
-          }
+      // 1. Fetch all settings (Profile, Ratios, Targets, etc)
+      const settings = await db.query.userSettings.findMany();
+      settings.forEach(s => {
+        try {
+          data[s.key] = JSON.parse(s.value);
+        } catch {
+          data[s.key] = s.value;
         }
       });
 
-      // Include current state for safety
-      data.context_targets = targets;
-      data.context_custom_foods = customFoods;
-      data.context_custom_meals = customMeals;
-      data.context_meal_metadata = mealMetadata;
+      // 2. Fetch weight history
+      const weights = await SettingsService.getWeightHistory();
+      data.weight_history = weights.map(w => ({ date: w.date, weight: w.weightKg }));
+
+      // 3. Fetch custom foods
+      data.custom_foods = await FoodService.getAllCustomFoods();
+
+      // 4. Fetch custom meals (recipes)
+      const mealsLib = await MealService.getAllCustomMeals();
+      data.custom_meals_lib = mealsLib.map(m => ({
+        id: m.id,
+        name: m.name,
+        ingredients: m.ingredients.map(ing => ({
+          foodId: ing.foodId,
+          amountGrams: ing.amountGrams
+        }))
+      }));
+
+      // 5. Fetch all daily logs (Diary)
+      const allLogs = await db.query.diaryLogs.findMany({
+        with: {
+          eatenFoods: true,
+          exercises: true
+        }
+      });
+
+      allLogs.forEach(log => {
+        const date = log.date;
+        data[`daily_water_${date}`] = log.waterIntake;
+        
+        // Group eaten foods by category for legacy JSON compatibility
+        const mealsObj: Record<string, any[]> = {};
+        log.eatenFoods.forEach(ef => {
+          if (!mealsObj[ef.mealCategoryId]) mealsObj[ef.mealCategoryId] = [];
+          mealsObj[ef.mealCategoryId].push({
+            id: ef.id,
+            name: ef.foodName,
+            amountGrams: ef.amountGrams,
+            calories: Math.ceil((ef.caloriesPer100 * ef.amountGrams) / 100),
+            protein: (ef.proteinPer100 * ef.amountGrams) / 100,
+            carbs: (ef.carbsPer100 * ef.amountGrams) / 100,
+            fat: (ef.fatPer100 * ef.amountGrams) / 100,
+            servingSize: ef.servingSize,
+            servingUnit: ef.servingUnit,
+            foodId: ef.foodId
+          });
+        });
+        data[`daily_${date}`] = mealsObj;
+        
+        if (log.exercises.length > 0) {
+          data[`daily_exercises_${date}`] = log.exercises.map(ex => ({
+            id: ex.id,
+            name: ex.name,
+            calories: ex.calories
+          }));
+        }
+      });
 
       return JSON.stringify(data);
     } catch (e) {
@@ -888,49 +947,27 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
       const pairs: [string, string][] = [];
 
       for (const [key, value] of Object.entries(data)) {
-        if (key.startsWith("context_")) continue; // skip temporary context markers
-
         pairs.push([key, JSON.stringify(value)]);
-
-        // Update local state if the key matches a state variable
-        if (key === "user_targets" || key === "context_targets") {
-          setTargetsState(value as Targets);
-        } else if (key === "custom_foods" || key === "context_custom_foods") {
-          setCustomFoods(value as Food[]);
-        } else if (
-          key === "custom_meals_lib" ||
-          key === "context_custom_meals"
-        ) {
-          setCustomMeals(value as CustomMeal[]);
-        } else if (key === "meal_metadata" || key === "context_meal_metadata") {
-          setMealMetadata(value as MealMetadata);
-        }
       }
 
       if (pairs.length > 0) {
+        // 1. Clear current SQLite data first (to prevent mixing)
+        await SettingsService.resetDatabase();
+        
+        // 2. Clear current context state
+        setMeals({});
+        setExercises([]);
+        setWaterIntake(0);
+        
+        // 3. Clear AsyncStorage and save new data
+        await AsyncStorage.clear();
         await AsyncStorage.multiSet(pairs);
-        await AsyncStorage.removeItem("sqlite_migrated_v1"); // Trigger re-migration
-      }
-
-      // Reload current day's meals and exercises if they were in the import
-      const dailyKey = `daily_${currentDate}`;
-      if (data[dailyKey]) {
-        setMeals(data[dailyKey]);
-      }
-      const exerciseKey = `daily_exercises_${currentDate}`;
-      if (data[exerciseKey]) {
-        setExercises(data[exerciseKey]);
-      } else {
-        // Try legacy key
-        const legacyExKey = `daily_exercise_${currentDate}`;
-        if (data[legacyExKey]) {
-          const parsed = parseInt(data[legacyExKey], 10);
-          if (!isNaN(parsed)) {
-            setExercises([
-              { id: "migrated", name: "Exercício Antigo", calories: parsed },
-            ]);
-          }
-        }
+        
+        // 4. Reset migration flag to trigger re-migration (V3 is current)
+        await AsyncStorage.removeItem("sqlite_migrated_v3");
+        
+        // 5. Force immediate reload
+        await loadData();
       }
 
       return true;

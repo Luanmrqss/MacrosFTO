@@ -1,4 +1,3 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Flame, Percent, Ruler, Settings, Weight } from "lucide-react-native";
@@ -24,6 +23,7 @@ import { RootStackParamList } from "../../App";
 import { useMacros } from "../context/MacrosContext";
 import { useTheme } from "../context/ThemeContext";
 import { theme as legacyTheme } from "../styles/theme";
+import { SettingsService } from "../database/services/SettingsService";
 
 const { width } = Dimensions.get("window");
 
@@ -39,7 +39,7 @@ export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { targets, adjustedTargets, exerciseCalories, meals } = useMacros();
+  const { targets, adjustedTargets, exerciseCalories, meals, weightHistory } = useMacros();
   const styles = getStyles(theme);
   const [profile, setProfile] = useState<ProfileData>({
     name: "Usuário",
@@ -47,9 +47,6 @@ export default function ProfileScreen() {
     heightCm: "--",
     bodyFat: "--",
   });
-  const [weightHistory, setWeightHistory] = useState<
-    { date: string; weight: number }[]
-  >([]);
 
   useEffect(() => {
     const unsubscribe = navigation.addListener("focus", () => {
@@ -60,7 +57,7 @@ export default function ProfileScreen() {
 
   const loadProfile = async () => {
     try {
-      const stored = await AsyncStorage.getItem("user_profile");
+      const stored = await SettingsService.getSetting("user_profile");
       if (stored) {
         const data = JSON.parse(stored);
         setProfile({
@@ -69,11 +66,6 @@ export default function ProfileScreen() {
           heightCm: data.heightCm || "--",
           bodyFat: data.bodyFat || "14.2", // Mocking body fat if not set
         });
-      }
-
-      const histStored = await AsyncStorage.getItem("weight_history");
-      if (histStored) {
-        setWeightHistory(JSON.parse(histStored));
       }
     } catch (e) {
       console.error("ProfileScreen: failed to load profile", e);
@@ -100,7 +92,7 @@ export default function ProfileScreen() {
   const weightData =
     displayHistory.length > 0
       ? displayHistory.map((h) => h.weight)
-      : [parseFloat(profile.weightKg) || 0];
+      : [parseFloat(profile.weightKg.replace(',', '.')) || 0];
 
   const chartLabels =
     displayHistory.length > 0
@@ -112,17 +104,22 @@ export default function ProfileScreen() {
 
   const chartHeight = 120;
   const chartWidth = width - 64; // Padding
-  const maxWeight = Math.max(...weightData) + 0.5;
-  const minWeight = Math.min(...weightData) - 0.5;
+  
+  // Safe min/max calculation to avoid NaN
+  const validWeights = weightData.filter(w => !isNaN(w) && w > 0);
+  const maxWeight = validWeights.length > 0 ? Math.max(...validWeights) + 0.5 : 1;
+  const minWeight = validWeights.length > 0 ? Math.min(...validWeights) - 0.5 : 0;
   const range = maxWeight > minWeight ? maxWeight - minWeight : 1;
 
-  const points = weightData.map((w, i) => ({
-    x:
-      weightData.length > 1
-        ? (i * chartWidth) / (weightData.length - 1)
-        : chartWidth / 2,
-    y: chartHeight - ((w - minWeight) * chartHeight) / range,
-  }));
+  const points = weightData.map((w, i) => {
+    const val = isNaN(w) ? minWeight : w;
+    return {
+      x: weightData.length > 1
+          ? (i * chartWidth) / (weightData.length - 1)
+          : chartWidth / 2,
+      y: chartHeight - ((val - minWeight) * chartHeight) / range,
+    };
+  });
 
   const d =
     weightData.length > 1

@@ -73,5 +73,15 @@ export const DiaryService = {
     await db.update(schema.diaryLogs)
       .set({ waterIntake })
       .where(eq(schema.diaryLogs.date, date));
+  },
+
+  getWaterIntake: async (date: string) => {
+    const log = await db.query.diaryLogs.findFirst({
+      where: eq(schema.diaryLogs.date, date),
+      columns: {
+        waterIntake: true,
+      }
+    });
+    return log?.waterIntake || 0;
   }
 };

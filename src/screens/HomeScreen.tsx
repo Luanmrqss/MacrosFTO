@@ -1,4 +1,4 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { SettingsService } from "../database/services/SettingsService";
 import { NavigationProp, useNavigation } from "@react-navigation/native";
 import {
   Apple,
@@ -158,7 +158,7 @@ export default function HomeScreen() {
 
   const loadProfileName = async () => {
     try {
-      const stored = await AsyncStorage.getItem("user_profile");
+      const stored = await SettingsService.getSetting("user_profile");
       if (stored) {
         const data = JSON.parse(stored);
         if (data.name) setUserName(data.name);

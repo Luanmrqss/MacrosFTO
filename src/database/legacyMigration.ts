@@ -1,14 +1,19 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { db } from './client';
 import * as schema from './schema';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 
-const MIGRATION_FLAG = 'sqlite_migrated_v1';
+const MIGRATION_FLAG = 'sqlite_migrated_v5';
 
-export const runLegacyMigration = async () => {
+export const forceLegacyMigration = async () => {
+  await AsyncStorage.removeItem(MIGRATION_FLAG);
+  await runLegacyMigration();
+};
+
+export const runLegacyMigration = async (): Promise<boolean> => {
   const isMigrated = await AsyncStorage.getItem(MIGRATION_FLAG);
   if (isMigrated === 'true') {
-    return;
+    return false;
   }
 
   console.log('Starting legacy migration from AsyncStorage to SQLite...');
@@ -19,16 +24,38 @@ export const runLegacyMigration = async () => {
     const dataMap = new Map(allData.map(([key, value]) => [key, value]));
 
     await db.transaction(async (tx) => {
-      // 1. User Targets & Settings
-      const targetsStr = dataMap.get('user_targets');
-      const defaultTargetsObj = targetsStr ? JSON.parse(targetsStr) : {};
-      const safeTargets = {
-        calories: Number(defaultTargetsObj.calories ?? 2000),
-        protein: Number(defaultTargetsObj.protein ?? 150),
-        carbs: Number(defaultTargetsObj.carbs ?? 200),
-        fat: Number(defaultTargetsObj.fat ?? 65),
-        water: Number(defaultTargetsObj.water ?? 2500),
+      // 1. User Targets & Settings (Smarter detection)
+      const macroTargetsStr = dataMap.get('macro_targets');
+      const userTargetsStr = dataMap.get('user_targets');
+      
+      let safeTargets = {
+        calories: 2000,
+        protein: 150,
+        carbs: 200,
+        fat: 65,
+        water: 2500,
       };
+
+      if (macroTargetsStr) {
+        const obj = JSON.parse(macroTargetsStr);
+        safeTargets = { ...safeTargets, ...obj };
+      } else if (userTargetsStr) {
+        const obj = JSON.parse(userTargetsStr);
+        safeTargets = { ...safeTargets, ...obj };
+      } else {
+        // Try individual keys from new export format
+        const c = dataMap.get('target_calories');
+        const p = dataMap.get('target_protein');
+        const cr = dataMap.get('target_carbs');
+        const f = dataMap.get('target_fat');
+        const w = dataMap.get('target_water');
+        
+        if (c) safeTargets.calories = Number(c);
+        if (p) safeTargets.protein = Number(p);
+        if (cr) safeTargets.carbs = Number(cr);
+        if (f) safeTargets.fat = Number(f);
+        if (w) safeTargets.water = Number(w);
+      }
 
       await tx.insert(schema.userSettings).values([
         { key: 'target_calories', value: String(safeTargets.calories) },
@@ -36,7 +63,11 @@ export const runLegacyMigration = async () => {
         { key: 'target_carbs', value: String(safeTargets.carbs) },
         { key: 'target_fat', value: String(safeTargets.fat) },
         { key: 'target_water', value: String(safeTargets.water) },
-      ]).onConflictDoNothing();
+        { key: 'macro_targets', value: JSON.stringify(safeTargets) },
+      ]).onConflictDoUpdate({
+        target: schema.userSettings.key,
+        set: { value: sql`excluded.value` }
+      });
 
       const metabolismEnabled = dataMap.get('metabolism_enabled');
       if (metabolismEnabled) {
@@ -122,8 +153,56 @@ export const runLegacyMigration = async () => {
           await tx.insert(schema.weightHistory).values({
             date: entry.date,
             weightKg: entry.weight,
-          }).onConflictDoNothing();
+          }).onConflictDoUpdate({
+            target: schema.weightHistory.date,
+            set: { weightKg: entry.weight }
+          });
         }
+      }
+
+      // 5.1 Profile, Ratios and other simple settings
+      const profileStr = dataMap.get('user_profile');
+      if (profileStr) {
+        await tx.insert(schema.userSettings).values({
+          key: 'user_profile',
+          value: profileStr,
+        }).onConflictDoUpdate({
+          target: schema.userSettings.key,
+          set: { value: profileStr }
+        });
+      }
+
+      const ratiosStr = dataMap.get('macro_ratios');
+      if (ratiosStr) {
+        await tx.insert(schema.userSettings).values({
+          key: 'macro_ratios',
+          value: ratiosStr,
+        }).onConflictDoUpdate({
+          target: schema.userSettings.key,
+          set: { value: ratiosStr }
+        });
+      }
+
+      const themeStr = dataMap.get('user_theme');
+      if (themeStr) {
+        await tx.insert(schema.userSettings).values({
+          key: 'user_theme',
+          value: themeStr,
+        }).onConflictDoUpdate({
+          target: schema.userSettings.key,
+          set: { value: themeStr }
+        });
+      }
+
+      const scanHistoryStr = dataMap.get('barcode_scan_history');
+      if (scanHistoryStr) {
+        await tx.insert(schema.userSettings).values({
+          key: 'barcode_scan_history',
+          value: scanHistoryStr,
+        }).onConflictDoUpdate({
+          target: schema.userSettings.key,
+          set: { value: scanHistoryStr }
+        });
       }
 
       // 6. Daily Logs (Diary)
@@ -189,8 +268,10 @@ export const runLegacyMigration = async () => {
 
     await AsyncStorage.setItem(MIGRATION_FLAG, 'true');
     console.log('Legacy migration completed successfully.');
+    return true;
   } catch (error) {
     console.error('Error during legacy migration:', error);
     // We don't set the flag so it can retry next time
+    return false;
   }
 };

@@ -1,4 +1,3 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, {
   createContext,
   ReactNode,
@@ -7,6 +6,7 @@ import React, {
   useState,
 } from "react";
 import { Theme, themes, ThemeName } from "../styles/theme";
+import { SettingsService } from "../database/services/SettingsService";
 
 interface ThemeContextType {
   theme: Theme;
@@ -40,7 +40,7 @@ export const ThemeProvider: React.FC<Props> = ({ children }) => {
 
   const loadTheme = async () => {
     try {
-      const storedTheme = await AsyncStorage.getItem("user_theme");
+      const storedTheme = await SettingsService.getSetting("user_theme");
       if (storedTheme && (storedTheme === "darkLavender" || storedTheme === "blackBlue")) {
         setThemeName(storedTheme as ThemeName);
       }
@@ -54,7 +54,7 @@ export const ThemeProvider: React.FC<Props> = ({ children }) => {
   const setTheme = async (name: ThemeName) => {
     setThemeName(name);
     try {
-      await AsyncStorage.setItem("user_theme", name);
+      await SettingsService.setSetting("user_theme", name);
     } catch (e) {
       console.error("Failed to save theme", e);
     }

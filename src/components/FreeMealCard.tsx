@@ -1,10 +1,11 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Flame, Pizza, RotateCcw, Sparkles, TrendingDown, TrendingUp } from "lucide-react-native";
 import React, { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useMacros } from "../context/MacrosContext";
 import { useTheme } from "../context/ThemeContext";
 import { getLocalDateString } from "../utils/dateUtils";
+import { SettingsService } from "../database/services/SettingsService";
+import { DiaryService } from "../database/services/DiaryService";
 
 interface FreeMealCardProps {
   // Pass meals or exercise updates to trigger recalculation
@@ -75,12 +76,12 @@ export default function FreeMealCard({ triggerCalc }: FreeMealCardProps) {
     try {
       setLoading(true);
 
-      // 1. Load user decision
-      const savedDecision = await AsyncStorage.getItem(decisionKey);
+      // 1. Load user decision from SQLite
+      const savedDecision = await SettingsService.getSetting(decisionKey);
       setDecision(savedDecision as "yes" | "no" | null);
 
-      // 2. Load profile to compute maintenance calories
-      const storedProfile = await AsyncStorage.getItem("user_profile");
+      // 2. Load profile from SQLite (it's stored as a JSON string in settings)
+      const storedProfile = await SettingsService.getSetting("user_profile");
       let maintenance = targets.calories;
 
       if (storedProfile) {
@@ -107,41 +108,29 @@ export default function FreeMealCard({ triggerCalc }: FreeMealCardProps) {
         }
       }
 
-      // 3. Compute calorie balance for Mon-Fri
+      // 3. Compute calorie balance for Mon-Fri using SQLite
       const weekDates = getWeekDaysUpToFriday(fridayDate);
       let balanceSum = 0;
       let loggedDays = 0;
 
       for (const dateKey of weekDates) {
-        const dailyRaw = await AsyncStorage.getItem(`daily_${dateKey}`);
-        if (dailyRaw) {
-          // Parse meals to get total calories consumed
-          const dailyMeals = JSON.parse(dailyRaw);
+        const dailyLog = await DiaryService.getDailyLog(dateKey);
+        if (dailyLog) {
+          // Fetch eaten foods for this day
+          const eatenFoods = await DiaryService.getEatenFoods(dateKey);
           let consumed = 0;
-          Object.values(dailyMeals).forEach((mealFoods: any) => {
-            if (Array.isArray(mealFoods)) {
-              mealFoods.forEach((f) => {
-                const amount = f.amountGrams || 0;
-                const cals =
-                  f.calories !== undefined
-                    ? f.calories
-                    : Math.ceil((f.caloriesPer100 || 0) * (amount / 100));
-                consumed += cals;
-              });
-            }
+          eatenFoods.forEach((f) => {
+            const amount = f.amountGrams || 0;
+            const cals = Math.ceil((f.caloriesPer100 || 0) * (amount / 100));
+            consumed += cals;
           });
 
           // Fetch exercises
           let exerciseCals = 0;
-          const exercisesRaw = await AsyncStorage.getItem(`daily_exercises_${dateKey}`);
-          if (exercisesRaw) {
-            const exs = JSON.parse(exercisesRaw);
-            if (Array.isArray(exs)) {
-              exs.forEach((e) => {
-                exerciseCals += e.calories || 0;
-              });
-            }
-          }
+          const dailyExercises = await DiaryService.getExercises(dateKey);
+          dailyExercises.forEach((e) => {
+            exerciseCals += e.calories || 0;
+          });
 
           // Balance for the day = consumed - (maintenance + exercises)
           const dayBalance = consumed - (maintenance + exerciseCals);
@@ -167,7 +156,7 @@ export default function FreeMealCard({ triggerCalc }: FreeMealCardProps) {
   const handleDecision = async (choice: "yes" | "no") => {
     try {
       setDecision(choice);
-      await AsyncStorage.setItem(decisionKey, choice);
+      await SettingsService.setSetting(decisionKey, choice);
     } catch (e) {
       console.error("Failed to save decision", e);
     }
@@ -176,7 +165,7 @@ export default function FreeMealCard({ triggerCalc }: FreeMealCardProps) {
   const handleReset = async () => {
     try {
       setDecision(null);
-      await AsyncStorage.removeItem(decisionKey);
+      await SettingsService.deleteSetting(decisionKey);
     } catch (e) {
       console.error("Failed to reset decision", e);
     }

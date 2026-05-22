@@ -8,6 +8,13 @@
       "when": 1779384360787,
       "tag": "0000_chilly_arachne",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1779461240111,
+      "tag": "0001_equal_bloodaxe",
+      "breakpoints": true
     }
   ]
 }

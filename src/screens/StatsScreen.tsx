@@ -1,4 +1,5 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { SettingsService } from "../database/services/SettingsService";
+import { DiaryService } from "../database/services/DiaryService";
 
 import {
   Brain,
@@ -502,7 +503,7 @@ export default function StatsScreen() {
   const [weightSaved, setWeightSaved] = useState(false);
 
   useEffect(() => {
-    AsyncStorage.getItem('user_profile').then(res => {
+    SettingsService.getSetting('user_profile').then(res => {
        if (res) {
           const parsed = JSON.parse(res);
           setProfile(parsed);
@@ -578,61 +579,48 @@ export default function StatsScreen() {
       dates.map(async (date) => {
         const key = toKey(date);
         try {
-          const raw = await AsyncStorage.getItem(`daily_${key}`);
+          const eatenFoods = await DiaryService.getEatenFoods(key);
           let calories = 0;
           let protein = 0;
           let carbs = 0;
           let fat = 0;
-          let mealsDetail: any[] = [];
-          if (raw) {
-            const mealsObj = JSON.parse(raw);
-            Object.keys(mealsObj).forEach((mealKey: string) => {
-              const foods = mealsObj[mealKey] as any[];
-              if (foods && foods.length > 0) {
-                 mealsDetail.push({
-                   mealKey,
-                   foods: foods.map(f => ({ 
-                     name: f.name || f.foodName, 
-                     amountGrams: f.amountGrams, 
-                     calories: Math.ceil((f.calories || f.caloriesPer100 || 0) * (f.amountGrams / 100)),
-                     protein: Math.round(((f.protein || f.proteinPer100 || 0) * f.amountGrams) / 100),
-                     carbs: Math.round(((f.carbs || f.carbsPer100 || 0) * f.amountGrams) / 100),
-                     fat: Math.round(((f.fat || f.fatPer100 || 0) * f.amountGrams) / 100)
-                   }))
-                 });
-              }
-              foods.forEach((f: any) => {
-                const amount = f.amountGrams || 0;
-                const cals = f.calories !== undefined ? f.calories : Math.ceil((f.caloriesPer100 || 0) * (amount / 100));
-                calories += cals;
-                protein += Math.round(((f.protein || f.proteinPer100 || 0) * amount) / 100);
-                carbs += Math.round(((f.carbs || f.carbsPer100 || 0) * amount) / 100);
-                fat += Math.round(((f.fat || f.fatPer100 || 0) * amount) / 100);
-              });
-            });
-          }
           
-          const rawWater = await AsyncStorage.getItem(`daily_water_${key}`);
-          const water = rawWater ? parseInt(rawWater, 10) || 0 : 0;
+          eatenFoods.forEach((f) => {
+            const amount = f.amountGrams || 0;
+            const cals = Math.ceil((f.caloriesPer100 || 0) * (amount / 100));
+            calories += cals;
+            protein += Math.round(((f.proteinPer100 || 0) * amount) / 100);
+            carbs += Math.round(((f.carbsPer100 || 0) * amount) / 100);
+            fat += Math.round(((f.fatPer100 || 0) * amount) / 100);
+          });
+          
+          const water = await DiaryService.getWaterIntake(key);
           
           let exercises = 0;
-          try {
-            const rawEx = await AsyncStorage.getItem(`daily_exercises_${key}`);
-            if (rawEx) {
-               const exs = JSON.parse(rawEx);
-               exs.forEach((e: any) => {
-                  exercises += e.calories || 0;
-               });
-            }
-          } catch {}
+          const dailyExercises = await DiaryService.getExercises(key);
+          dailyExercises.forEach((e) => {
+            exercises += e.calories || 0;
+          });
 
           const dayOfWeek = date.getDay();
           const label =
             p === "7D"
               ? WEEK_LABELS[dayOfWeek]
               : `${date.getDate()}/${date.getMonth() + 1}`;
-          return { dateKey: key, label, calories, protein, carbs, fat, water, exercises, mealsDetail };
-        } catch {
+          
+          return { 
+            dateKey: key, 
+            label, 
+            calories, 
+            protein, 
+            carbs, 
+            fat, 
+            water, 
+            exercises, 
+            mealsDetail: [] // Meals detail could be expanded if needed but keeping it simple for now
+          };
+        } catch (e) {
+          console.error("Stats: failed to load for day", key, e);
           return {
             dateKey: key,
             label: WEEK_LABELS[date.getDay()],

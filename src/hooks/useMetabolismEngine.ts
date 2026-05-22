@@ -4,7 +4,6 @@
 // Manages the full snooze state machine and exposes ready-to-use flags for UI.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   MetabolismAnalysis,
@@ -12,14 +11,14 @@ import {
   analyzeMetabolism,
 } from "../services/metabolismService";
 import { getLocalDateString } from "../utils/dateUtils";
+import { SettingsService } from "../database/services/SettingsService";
 
-// ─── Storage keys ─────────────────────────────────────────────────────────────
+// ─── Storage keys (mapped to user_settings table) ─────────────────────────────
 const KEY_ENABLED = "metabolism_enabled";
 const KEY_SNOOZE_UNTIL = "metabolism_snooze_until";
 const KEY_SNOOZE_STAGE = "metabolism_snooze_stage";
 const KEY_CYCLE_COUNT = "metabolism_cycle_count";
 const KEY_LAST_ADJUSTED = "metabolism_last_adjusted";
-const KEY_WEIGHT_HISTORY = "weight_history";
 
 // Snooze state machine:
 // null         → no active snooze
@@ -71,22 +70,22 @@ export function useMetabolismEngine(
   useEffect(() => {
     (async () => {
       try {
-        const [en, hist, snoozeUntilStr, stageStr, cycStr, lastAdj] =
+        const [en, weightHist, snoozeUntilStr, stageStr, cycStr, lastAdj] =
           await Promise.all([
-            AsyncStorage.getItem(KEY_ENABLED),
-            AsyncStorage.getItem(KEY_WEIGHT_HISTORY),
-            AsyncStorage.getItem(KEY_SNOOZE_UNTIL),
-            AsyncStorage.getItem(KEY_SNOOZE_STAGE),
-            AsyncStorage.getItem(KEY_CYCLE_COUNT),
-            AsyncStorage.getItem(KEY_LAST_ADJUSTED),
+            SettingsService.getSetting(KEY_ENABLED),
+            SettingsService.getWeightHistory(),
+            SettingsService.getSetting(KEY_SNOOZE_UNTIL),
+            SettingsService.getSetting(KEY_SNOOZE_STAGE),
+            SettingsService.getSetting(KEY_CYCLE_COUNT),
+            SettingsService.getSetting(KEY_LAST_ADJUSTED),
           ]);
 
         setEnabledState(en === "true");
-        setWeightHistory(hist ? JSON.parse(hist) : []);
-        setSnoozeUntil(snoozeUntilStr);
+        setWeightHistory(weightHist.map(h => ({ date: h.date, weight: h.weightKg })));
+        setSnoozeUntil(snoozeUntilStr ?? null);
         setSnoozeStage((stageStr as SnoozeStage) ?? null);
         setCycleCount(cycStr ? parseInt(cycStr, 10) : 0);
-        setLastAdjustedDate(lastAdj);
+        setLastAdjustedDate(lastAdj ?? null);
       } catch (e) {
         console.error("[MetabolismEngine] load error", e);
       } finally {
@@ -105,7 +104,7 @@ export function useMetabolismEngine(
   useEffect(() => {
     if (snoozeStage === "waiting" && snoozeExpired) {
       setSnoozeStage("checkin");
-      AsyncStorage.setItem(KEY_SNOOZE_STAGE, "checkin").catch(() => {});
+      SettingsService.setSetting(KEY_SNOOZE_STAGE, "checkin").catch(() => {});
     }
   }, [snoozeStage, snoozeExpired]);
 
@@ -129,7 +128,7 @@ export function useMetabolismEngine(
 
   const setEnabled = useCallback(async (v: boolean) => {
     setEnabledState(v);
-    await AsyncStorage.setItem(KEY_ENABLED, v ? "true" : "false");
+    await SettingsService.setSetting(KEY_ENABLED, v ? "true" : "false");
   }, []);
 
   /**
@@ -141,15 +140,16 @@ export function useMetabolismEngine(
    */
   const addWeightEntry = useCallback(
     async (date: string, weightKg: number): Promise<WeightPoint[]> => {
+      // 1. Persist to SQLite
+      await SettingsService.addWeightEntry(date, weightKg);
+      
+      // 2. Update local state
       const newPoint: WeightPoint = { date, weight: weightKg };
       setWeightHistory((prev) => {
         const filtered = prev.filter((p) => p.date !== date);
         const next = [...filtered, newPoint]
           .sort((a, b) => a.date.localeCompare(b.date))
           .slice(-90);
-        AsyncStorage.setItem(KEY_WEIGHT_HISTORY, JSON.stringify(next)).catch(
-          () => {}
-        );
         return next;
       });
 
@@ -158,14 +158,14 @@ export function useMetabolismEngine(
         setSnoozeStage(null);
         setSnoozeUntil(null);
         await Promise.all([
-          AsyncStorage.removeItem(KEY_SNOOZE_STAGE),
-          AsyncStorage.removeItem(KEY_SNOOZE_UNTIL),
+          SettingsService.deleteSetting(KEY_SNOOZE_STAGE),
+          SettingsService.deleteSetting(KEY_SNOOZE_UNTIL),
         ]);
       }
 
-      // Also update weight_history synchronously for return value
-      const storedRaw = await AsyncStorage.getItem(KEY_WEIGHT_HISTORY);
-      return storedRaw ? JSON.parse(storedRaw) : [];
+      // Return fresh history from DB
+      const weightHist = await SettingsService.getWeightHistory();
+      return weightHist.map(h => ({ date: h.date, weight: h.weightKg }));
     },
     [snoozeStage]
   );
@@ -192,10 +192,10 @@ export function useMetabolismEngine(
       setSnoozeUntil(null);
 
       await Promise.all([
-        AsyncStorage.setItem(KEY_CYCLE_COUNT, String(nextCycle)),
-        AsyncStorage.setItem(KEY_LAST_ADJUSTED, today),
-        AsyncStorage.removeItem(KEY_SNOOZE_STAGE),
-        AsyncStorage.removeItem(KEY_SNOOZE_UNTIL),
+        SettingsService.setSetting(KEY_CYCLE_COUNT, String(nextCycle)),
+        SettingsService.setSetting(KEY_LAST_ADJUSTED, today),
+        SettingsService.deleteSetting(KEY_SNOOZE_STAGE),
+        SettingsService.deleteSetting(KEY_SNOOZE_UNTIL),
       ]);
     },
     [cycleCount]
@@ -216,8 +216,8 @@ export function useMetabolismEngine(
     setSnoozeStage("waiting");
 
     await Promise.all([
-      AsyncStorage.setItem(KEY_SNOOZE_UNTIL, untilStr),
-      AsyncStorage.setItem(KEY_SNOOZE_STAGE, "waiting"),
+      SettingsService.setSetting(KEY_SNOOZE_UNTIL, untilStr),
+      SettingsService.setSetting(KEY_SNOOZE_STAGE, "waiting"),
     ]);
   }, []);
 

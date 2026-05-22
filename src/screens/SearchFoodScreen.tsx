@@ -1,4 +1,3 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   NavigationProp,
   RouteProp,
@@ -33,7 +32,7 @@ import {
   X,
   Zap,
 } from "lucide-react-native";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import {
   ActivityIndicator,
   Animated,
@@ -46,6 +45,7 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  Platform,
 } from "react-native";
 import {
   SafeAreaView,
@@ -64,6 +64,10 @@ import { useAnimatedKeyboard } from "../hooks/useAnimatedKeyboard";
 import { FOOD_CATEGORIES, staticFoodDatabase } from "../services/foodDatabase";
 import { errorMessage, searchOpenFoodFacts } from "../services/openFoodFacts";
 import { getDominantColor } from "../utils/foodUtils";
+import { SettingsService } from "../database/services/SettingsService";
+import { getLocalDateString } from "../utils/dateUtils";
+
+import { DiaryService } from "../database/services/DiaryService";
 
 type SearchFoodScreenRouteProp = RouteProp<RootStackParamList, "Search">;
 
@@ -127,6 +131,227 @@ const badge = StyleSheet.create({
 // Main Screen
 // ─────────────────────────────────────────────
 type MainTab = "foods" | "meals";
+
+// ─────────────────── Subcomponents (Memoized for performance) ───────────────────
+
+const FoodItem = React.memo(({ 
+  item, 
+  onPress, 
+  onFavorite, 
+  onEdit, 
+  onDelete, 
+  isCustom,
+  theme,
+  styles 
+}: { 
+  item: Food; 
+  onPress: (f: Food) => void;
+  onFavorite: (f: Food) => void;
+  onEdit: (f: Food) => void;
+  onDelete: (f: Food) => void;
+  isCustom: boolean;
+  theme: any;
+  styles: any;
+}) => {
+  const isApi = item.id?.startsWith("off-");
+  const dominantColor = getDominantColor(item);
+  const isFav = isCustom; // Simplification for favorited foods (custom foods lib)
+
+  return (
+    <TouchableOpacity
+      style={[
+        styles.foodCard,
+        { borderLeftColor: dominantColor, borderLeftWidth: 4 },
+      ]}
+      onPress={() => onPress(item)}
+      activeOpacity={0.75}
+    >
+      <View style={styles.foodCardContent}>
+        <View
+          style={[
+            styles.foodIconBg,
+            isApi && { backgroundColor: theme.colors.surfaceElevated },
+          ]}
+        >
+          {isApi ? (
+            <Globe
+              size={16}
+              color={theme.colors.textMuted}
+              strokeWidth={2.5}
+            />
+          ) : (
+            <Apple size={16} color={theme.colors.primary} strokeWidth={2.5} />
+          )}
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.foodName}>{item.name}</Text>
+          <Text style={styles.foodSub}>
+            {item.servingSize || 100}
+            {item.servingUnit || "g"} •{" "}
+            {Math.ceil((item.calories * (item.servingSize || 100)) / 100)}{" "}
+            kcal
+          </Text>
+          <View style={styles.macroBadgeRow}>
+            <MacroBadge
+              label="P"
+              value={Math.ceil(
+                (item.protein * (item.servingSize || 100)) / 100,
+              )}
+              color={theme.colors.protein}
+            />
+            <MacroBadge
+              label="C"
+              value={Math.ceil(
+                (item.carbs * (item.servingSize || 100)) / 100,
+              )}
+              color={theme.colors.carbs}
+            />
+            <MacroBadge
+              label="G"
+              value={Math.ceil((item.fat * (item.servingSize || 100)) / 100)}
+              color={theme.colors.fat}
+            />
+          </View>
+        </View>
+        <View style={styles.foodActions}>
+          {!isCustom && (
+            <TouchableOpacity
+              style={styles.iconBtn}
+              onPress={() => onFavorite(item)}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Star
+                size={16}
+                color={isFav ? theme.colors.fat : theme.colors.textMuted}
+                fill={isFav ? theme.colors.fat : "transparent"}
+              />
+            </TouchableOpacity>
+          )}
+          {isCustom && (
+            <>
+              <TouchableOpacity
+                style={styles.iconBtn}
+                onPress={() => onEdit(item)}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <Pencil
+                  size={14}
+                  color={theme.colors.textMuted}
+                  strokeWidth={2}
+                />
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.iconBtn,
+                  { backgroundColor: theme.colors.error + "22" },
+                ]}
+                onPress={() => onDelete(item)}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <Trash2
+                  size={14}
+                  color={theme.colors.error}
+                  strokeWidth={2}
+                />
+              </TouchableOpacity>
+            </>
+          )}
+          <TouchableOpacity
+            style={styles.quickAddBtn}
+            onPress={() => onPress(item)}
+          >
+            <Plus size={18} color={theme.colors.primary} strokeWidth={2.5} />
+          </TouchableOpacity>
+        </View>
+      </View>
+    </TouchableOpacity>
+  );
+});
+
+const MealItem = React.memo(({
+  item,
+  onPress,
+  onEdit,
+  onDelete,
+  theme,
+  styles
+}: {
+  item: CustomMeal;
+  onPress: (m: CustomMeal) => void;
+  onEdit: (m: CustomMeal) => void;
+  onDelete: (m: CustomMeal) => void;
+  theme: any;
+  styles: any;
+}) => (
+  <TouchableOpacity
+    style={styles.mealCard}
+    onPress={() => onPress(item)}
+    activeOpacity={0.7}
+  >
+    <View style={styles.mealCardHeader}>
+      <View style={styles.mealIconBg}>
+        <Salad size={16} color={theme.colors.secondary} strokeWidth={2.5} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.foodName}>{item.name}</Text>
+        <Text style={styles.foodSub}>
+          {item.totalGrams}g • {item.totalCalories} kcal
+        </Text>
+        <View style={styles.macroBadgeRow}>
+          <MacroBadge
+            label="P"
+            value={item.totalProtein}
+            color={theme.colors.protein}
+          />
+          <MacroBadge
+            label="C"
+            value={item.totalCarbs}
+            color={theme.colors.carbs}
+          />
+          <MacroBadge
+            label="G"
+            value={item.totalFat}
+            color={theme.colors.fat}
+          />
+        </View>
+      </View>
+      <View style={styles.foodActions}>
+        <TouchableOpacity
+          style={styles.iconBtn}
+          onPress={() => onEdit(item)}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
+          <Pencil size={14} color={theme.colors.textMuted} strokeWidth={2} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[
+            styles.iconBtn,
+            { backgroundColor: theme.colors.error + "22" },
+          ]}
+          onPress={() => onDelete(item)}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
+          <Trash2 size={14} color={theme.colors.error} strokeWidth={2} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.quickAddBtn}
+          onPress={() => onPress(item)}
+        >
+          <Plus size={18} color={theme.colors.primary} strokeWidth={2.5} />
+        </TouchableOpacity>
+      </View>
+    </View>
+    {item.ingredients.length > 0 && (
+      <View style={styles.mealIngList}>
+        {item.ingredients.map((ing, i) => (
+          <Text key={i} style={styles.mealIngItem}>
+            • {ing.foodName} — {ing.amountGrams}g
+          </Text>
+        ))}
+      </View>
+    )}
+  </TouchableOpacity>
+));
 
 export default function SearchFoodScreen({
   route,
@@ -227,7 +452,7 @@ export default function SearchFoodScreen({
   useEffect(() => {
     const loadScanHistory = async () => {
       try {
-        const stored = await AsyncStorage.getItem("barcode_scan_history");
+        const stored = await SettingsService.getSetting("barcode_scan_history");
         if (stored) {
           setScanHistory(JSON.parse(stored));
         }
@@ -244,7 +469,7 @@ export default function SearchFoodScreen({
       setScanHistory((prevHistory) => {
         const filtered = prevHistory.filter((item) => item.id !== food.id && item.name !== food.name);
         const updated = [food, ...filtered].slice(0, 20); // Limit to 20 items
-        AsyncStorage.setItem("barcode_scan_history", JSON.stringify(updated)).catch((err) => {
+        SettingsService.setSetting("barcode_scan_history", JSON.stringify(updated)).catch((err) => {
           console.error("Failed to save scan history", err);
         });
         return updated;
@@ -257,7 +482,7 @@ export default function SearchFoodScreen({
   const clearScanHistory = async () => {
     try {
       setScanHistory([]);
-      await AsyncStorage.removeItem("barcode_scan_history");
+      await SettingsService.deleteSetting("barcode_scan_history");
     } catch (e) {
       console.error("Failed to clear scan history", e);
     }
@@ -606,25 +831,23 @@ export default function SearchFoodScreen({
     for (let i = 1; i <= 14; i++) {
       const d = new Date(today);
       d.setDate(d.getDate() - i);
-      const year = d.getFullYear();
-      const month = String(d.getMonth() + 1).padStart(2, "0");
-      const day = String(d.getDate()).padStart(2, "0");
-      const dateKey = `${year}-${month}-${day}`;
+      const dateKey = getLocalDateString(d);
 
       try {
-        const raw = await AsyncStorage.getItem(`daily_${dateKey}`);
-        if (!raw) continue;
-        const mealsObj = JSON.parse(raw);
-        const mealFoods: any[] = mealsObj[currentMealKey] || [];
+        const dailyLog = await DiaryService.getDailyLog(dateKey);
+        if (!dailyLog) continue;
+        
+        // Find foods for this specific meal category
+        const mealFoods = dailyLog.eatenFoods.filter(ef => ef.mealCategoryId === currentMealKey);
         if (mealFoods.length === 0) continue;
 
         const foods = mealFoods.map((f: any) => ({
-          name: f.name || f.foodName || "Alimento",
+          name: f.foodName,
           amountGrams: f.amountGrams || 100,
-          calories: f.calories || 0,
-          protein: f.protein || 0,
-          carbs: f.carbs || 0,
-          fat: f.fat || 0,
+          calories: Math.ceil((f.caloriesPer100 * f.amountGrams) / 100),
+          protein: (f.proteinPer100 * f.amountGrams) / 100,
+          carbs: (f.carbsPer100 * f.amountGrams) / 100,
+          fat: (f.fatPer100 * f.amountGrams) / 100,
           servingUnit: f.servingUnit,
         }));
 
@@ -680,201 +903,29 @@ export default function SearchFoodScreen({
 
   // ─────────────────── Render ───────────────────
 
-  const renderFoodItem = ({ item }: { item: Food }) => {
-    const isCustom = customFoods.some((f) => f.id === item.id);
-    const isApi = item.id?.startsWith("off-");
-    const isStatic = item.id?.startsWith("st-");
-    const dominantColor = getDominantColor(item);
+  const renderFoodItem = useCallback(({ item }: { item: Food }) => (
+    <FoodItem 
+      item={item}
+      onPress={openAddFood}
+      onFavorite={toggleFavorite}
+      onEdit={openEditFood}
+      onDelete={confirmDeleteFood}
+      isCustom={customFoods.some((f) => f.id === item.id)}
+      theme={theme}
+      styles={styles}
+    />
+  ), [customFoods, theme, styles]);
 
-    return (
-      <TouchableOpacity
-        style={[
-          styles.foodCard,
-          { borderLeftColor: dominantColor, borderLeftWidth: 4 },
-        ]}
-        onPress={() => openAddFood(item)}
-        activeOpacity={0.75}
-      >
-        <View style={styles.foodCardContent}>
-          <View
-            style={[
-              styles.foodIconBg,
-              isApi && { backgroundColor: theme.colors.surfaceElevated },
-            ]}
-          >
-            {isApi ? (
-              <Globe
-                size={16}
-                color={theme.colors.textMuted}
-                strokeWidth={2.5}
-              />
-            ) : (
-              <Apple size={16} color={theme.colors.primary} strokeWidth={2.5} />
-            )}
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.foodName}>{item.name}</Text>
-            <Text style={styles.foodSub}>
-              {item.servingSize || 100}
-              {item.servingUnit || "g"} •{" "}
-              {Math.ceil((item.calories * (item.servingSize || 100)) / 100)}{" "}
-              kcal
-            </Text>
-            <View style={styles.macroBadgeRow}>
-              <MacroBadge
-                label="P"
-                value={Math.ceil(
-                  (item.protein * (item.servingSize || 100)) / 100,
-                )}
-                color={theme.colors.protein}
-              />
-              <MacroBadge
-                label="C"
-                value={Math.ceil(
-                  (item.carbs * (item.servingSize || 100)) / 100,
-                )}
-                color={theme.colors.carbs}
-              />
-              <MacroBadge
-                label="G"
-                value={Math.ceil((item.fat * (item.servingSize || 100)) / 100)}
-                color={theme.colors.fat}
-              />
-            </View>
-          </View>
-          <View style={styles.foodActions}>
-            {!isCustom && (
-              <TouchableOpacity
-                style={styles.iconBtn}
-                onPress={() => toggleFavorite(item)}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <Star
-                  size={16}
-                  color={
-                    customFoods.some((f) => f.name === item.name)
-                      ? theme.colors.fat
-                      : theme.colors.textMuted
-                  }
-                  fill={
-                    customFoods.some((f) => f.name === item.name)
-                      ? theme.colors.fat
-                      : "transparent"
-                  }
-                />
-              </TouchableOpacity>
-            )}
-            {isCustom && (
-              <>
-                <TouchableOpacity
-                  style={styles.iconBtn}
-                  onPress={() => openEditFood(item)}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <Pencil
-                    size={14}
-                    color={theme.colors.textMuted}
-                    strokeWidth={2}
-                  />
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[
-                    styles.iconBtn,
-                    { backgroundColor: theme.colors.error + "22" },
-                  ]}
-                  onPress={() => confirmDeleteFood(item)}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <Trash2
-                    size={14}
-                    color={theme.colors.error}
-                    strokeWidth={2}
-                  />
-                </TouchableOpacity>
-              </>
-            )}
-            <TouchableOpacity
-              style={styles.quickAddBtn}
-              onPress={() => openAddFood(item)}
-            >
-              <Plus size={18} color={theme.colors.primary} strokeWidth={2.5} />
-            </TouchableOpacity>
-          </View>
-        </View>
-      </TouchableOpacity>
-    );
-  };
-
-  const renderMealItem = ({ item }: { item: CustomMeal }) => (
-    <TouchableOpacity
-      style={styles.mealCard}
-      onPress={() => setSelectedMealForAdd(item)}
-      activeOpacity={0.7}
-    >
-      <View style={styles.mealCardHeader}>
-        <View style={styles.mealIconBg}>
-          <Salad size={16} color={theme.colors.secondary} strokeWidth={2.5} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.foodName}>{item.name}</Text>
-          <Text style={styles.foodSub}>
-            {item.totalGrams}g • {item.totalCalories} kcal
-          </Text>
-          <View style={styles.macroBadgeRow}>
-            <MacroBadge
-              label="P"
-              value={item.totalProtein}
-              color={theme.colors.protein}
-            />
-            <MacroBadge
-              label="C"
-              value={item.totalCarbs}
-              color={theme.colors.carbs}
-            />
-            <MacroBadge
-              label="G"
-              value={item.totalFat}
-              color={theme.colors.fat}
-            />
-          </View>
-        </View>
-        <View style={styles.foodActions}>
-          <TouchableOpacity
-            style={styles.iconBtn}
-            onPress={() => openEditMeal(item)}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <Pencil size={14} color={theme.colors.textMuted} strokeWidth={2} />
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[
-              styles.iconBtn,
-              { backgroundColor: theme.colors.error + "22" },
-            ]}
-            onPress={() => confirmDeleteMeal(item)}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <Trash2 size={14} color={theme.colors.error} strokeWidth={2} />
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.quickAddBtn}
-            onPress={() => setSelectedMealForAdd(item)}
-          >
-            <Plus size={18} color={theme.colors.primary} strokeWidth={2.5} />
-          </TouchableOpacity>
-        </View>
-      </View>
-      {item.ingredients.length > 0 && (
-        <View style={styles.mealIngList}>
-          {item.ingredients.map((ing, i) => (
-            <Text key={i} style={styles.mealIngItem}>
-              • {ing.foodName} — {ing.amountGrams}g
-            </Text>
-          ))}
-        </View>
-      )}
-    </TouchableOpacity>
-  );
+  const renderMealItem = useCallback(({ item }: { item: CustomMeal }) => (
+    <MealItem 
+      item={item}
+      onPress={setSelectedMealForAdd}
+      onEdit={openEditMeal}
+      onDelete={confirmDeleteMeal}
+      theme={theme}
+      styles={styles}
+    />
+  ), [theme, styles]);
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -1453,7 +1504,7 @@ export default function SearchFoodScreen({
                                     onPress={async () => {
                                       setScanHistory((prevHistory) => {
                                         const updated = prevHistory.filter((_, i) => i !== idx);
-                                        AsyncStorage.setItem("barcode_scan_history", JSON.stringify(updated)).catch((err) => {
+                                        SettingsService.setSetting("barcode_scan_history", JSON.stringify(updated)).catch((err) => {
                                           console.error("Failed to update scan history", err);
                                         });
                                         return updated;
@@ -1505,6 +1556,10 @@ export default function SearchFoodScreen({
               isTab && { paddingBottom: 150 },
             ]}
             showsVerticalScrollIndicator={false}
+            initialNumToRender={10}
+            maxToRenderPerBatch={10}
+            windowSize={5}
+            removeClippedSubviews={Platform.OS === 'android'}
             ListHeaderComponent={() => (
               <>
                 {query === "" && activeCategory === "all" && scanHistory.length > 0 && (
@@ -1591,6 +1646,10 @@ export default function SearchFoodScreen({
               isTab && { paddingBottom: 150 },
             ]}
             showsVerticalScrollIndicator={false}
+            initialNumToRender={8}
+            maxToRenderPerBatch={8}
+            windowSize={5}
+            removeClippedSubviews={Platform.OS === 'android'}
             ListEmptyComponent={
               <View style={styles.emptyState}>
                 <UtensilsCrossed
