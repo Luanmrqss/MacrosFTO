@@ -1,4 +1,4 @@
-import { Flame, Pizza, RotateCcw, Sparkles, TrendingDown, TrendingUp, Plus } from "lucide-react-native";
+import { Flame, Pizza, RotateCcw, Sparkles, TrendingDown, TrendingUp } from "lucide-react-native";
 import React, { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useMacros } from "../context/MacrosContext";
@@ -6,7 +6,6 @@ import { useTheme } from "../context/ThemeContext";
 import { getLocalDateString } from "../utils/dateUtils";
 import { SettingsService } from "../database/services/SettingsService";
 import { DiaryService } from "../database/services/DiaryService";
-import { useNavigation } from "@react-navigation/native";
 
 interface FreeMealCardProps {
   // Pass meals or exercise updates to trigger recalculation
@@ -16,14 +15,12 @@ interface FreeMealCardProps {
 export default function FreeMealCard({ triggerCalc }: FreeMealCardProps) {
   const { theme } = useTheme();
   const { targets, currentDate } = useMacros();
-  const navigation = useNavigation<any>();
   const styles = getStyles(theme);
 
   const [loading, setLoading] = useState(true);
   const [weeklyBalance, setWeeklyBalance] = useState<number>(0);
   const [activeDays, setActiveDays] = useState<number>(0);
   const [decision, setDecision] = useState<"yes" | "no" | null>(null);
-  const [isTestActive, setIsTestActive] = useState(false);
   const [isLogged, setIsLogged] = useState(false);
 
   // Get Friday of the current week (Monday-Sunday cycle)
@@ -72,7 +69,7 @@ export default function FreeMealCard({ triggerCalc }: FreeMealCardProps) {
     return (dayOfWeek === 5 && hour >= 16) || dayOfWeek === 6 || dayOfWeek === 0;
   };
 
-  const isVisible = checkTimeVisibility() || isTestActive;
+  const isVisible = checkTimeVisibility();
 
   // Track if this component has been "seen" in this session to increment count only once
   const [hasBeenCounted, setHasBeenCounted] = useState(false);
@@ -94,7 +91,7 @@ export default function FreeMealCard({ triggerCalc }: FreeMealCardProps) {
         setSessionLimitReached(true);
       }
 
-      if (!hasBeenCounted && isVisible && !isTestActive) {
+      if (!hasBeenCounted && isVisible) {
         const newCount = viewCount + 1;
         await SettingsService.setSetting(viewCountKey, String(newCount));
         setHasBeenCounted(true);
@@ -191,7 +188,7 @@ export default function FreeMealCard({ triggerCalc }: FreeMealCardProps) {
 
   useEffect(() => {
     loadData();
-  }, [triggerCalc, isTestActive, decisionKey, currentDate]);
+  }, [triggerCalc, decisionKey, currentDate]);
 
   const handleDecision = async (choice: "yes" | "no") => {
     try {
@@ -211,61 +208,22 @@ export default function FreeMealCard({ triggerCalc }: FreeMealCardProps) {
     }
   };
 
-  const handleLog = () => {
-    navigation.navigate("Search", { 
-      mealKey: "free_meal", 
-      mealName: "Refeição Livre" 
-    });
-  };
-
-  if (!isVisible && !isTestActive) {
-    return (
-      <View style={{ marginBottom: theme.spacing.m, alignItems: 'center' }}>
-        <TouchableOpacity
-          onPress={() => setIsTestActive(true)}
-          style={{
-            paddingHorizontal: 12,
-            paddingVertical: 6,
-            borderRadius: theme.borderRadius.s,
-            backgroundColor: theme.colors.surfaceElevated,
-            borderWidth: 1,
-            borderColor: theme.colors.borderLight,
-          }}
-        >
-          <Text style={{ fontSize: 10, color: theme.colors.textMuted, fontWeight: '700' }}>
-            Testar Refeição Livre (Dev)
-          </Text>
-        </TouchableOpacity>
-      </View>
-    );
-  }
+  if (!isVisible) return null;
 
   // Once logged, we don't show the prompt anymore in the main dashboard area
-  if (isLogged && !isTestActive) return null;
+  if (isLogged) return null;
 
   // If a decision is made, hide the top card. The list will handle showing the slot if "yes".
-  if (decision && !isTestActive) return null;
+  if (decision) return null;
 
   // If the user has seen it 3 times and hasn't made a decision, hide it to not pollute
-  if (sessionLimitReached && !decision && !isTestActive) return null;
+  if (sessionLimitReached && !decision) return null;
 
   const isDeficit = weeklyBalance <= 0;
   const absBalance = Math.abs(weeklyBalance || 0);
 
   return (
     <View style={styles.card}>
-      <View style={styles.devToggleRow}>
-        <TouchableOpacity
-          onPress={() => setIsTestActive(!isTestActive)}
-          style={[styles.devBtn, isTestActive && styles.devBtnActive]}
-          activeOpacity={0.7}
-        >
-          <Text style={styles.devBtnText}>
-            {isTestActive ? "Mock Ativo" : "Testar Tela"}
-          </Text>
-        </TouchableOpacity>
-      </View>
-
       {loading ? (
         <View style={styles.loader}>
           <ActivityIndicator size="small" color={theme.colors.primary} />
@@ -356,29 +314,6 @@ function getStyles(theme: any) {
       shadowRadius: 12,
       elevation: 3,
     },
-    devToggleRow: {
-      position: "absolute",
-      top: 10,
-      right: 10,
-      zIndex: 10,
-    },
-    devBtn: {
-      backgroundColor: theme.colors.surfaceElevated,
-      paddingHorizontal: 8,
-      paddingVertical: 4,
-      borderRadius: theme.borderRadius.s,
-      borderWidth: 1,
-      borderColor: theme.colors.borderLight,
-    },
-    devBtnActive: {
-      borderColor: theme.colors.primary,
-      backgroundColor: theme.colors.primaryGlow,
-    },
-    devBtnText: {
-      fontSize: 10,
-      fontWeight: "700",
-      color: theme.colors.textSecondary,
-    },
     loader: {
       paddingVertical: theme.spacing.l,
       alignItems: "center",
@@ -397,7 +332,6 @@ function getStyles(theme: any) {
       flexDirection: "row",
       alignItems: "center",
       marginBottom: theme.spacing.m,
-      paddingRight: 60, // Avoid overlap with dev toggle button
     },
     iconBg: {
       width: 44,
@@ -468,17 +402,6 @@ function getStyles(theme: any) {
       lineHeight: 20,
       marginBottom: theme.spacing.m,
     },
-    descriptionSelected: {
-      fontSize: theme.fontSize.s + 1,
-      color: theme.colors.textSecondary,
-      lineHeight: 20,
-      marginBottom: theme.spacing.m,
-      backgroundColor: theme.colors.surfaceElevated,
-      padding: theme.spacing.m,
-      borderRadius: theme.borderRadius.m,
-      borderWidth: 1,
-      borderColor: theme.colors.borderLight,
-    },
     btnRow: {
       flexDirection: "row",
       gap: 12,
@@ -495,18 +418,6 @@ function getStyles(theme: any) {
       fontSize: theme.fontSize.s + 1,
       fontWeight: "700",
       color: "#fff",
-    },
-    resetBtn: {
-      flexDirection: "row",
-      alignItems: "center",
-      alignSelf: "flex-end",
-      marginTop: 4,
-      padding: 6,
-    },
-    resetText: {
-      fontSize: theme.fontSize.xs,
-      fontWeight: "600",
-      color: theme.colors.textMuted,
     },
   });
 }
