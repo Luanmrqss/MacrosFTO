@@ -6,13 +6,14 @@ import {
 } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { BlurView } from "expo-blur";
+import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { BarChart3, Home, Library, User } from "lucide-react-native";
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Food, MacrosProvider } from "./src/context/MacrosContext";
+import { Food, MacrosProvider, useMacros } from "./src/context/MacrosContext";
 import { ThemeProvider, useTheme } from "./src/context/ThemeContext";
 import AddCustomFoodScreen from "./src/screens/AddCustomFoodScreen";
 import EditProfileScreen from "./src/screens/EditProfileScreen";
@@ -20,6 +21,9 @@ import HomeScreen from "./src/screens/HomeScreen";
 import ProfileScreen from "./src/screens/ProfileScreen";
 import SearchFoodScreen from "./src/screens/SearchFoodScreen";
 import StatsScreen from "./src/screens/StatsScreen";
+
+// Keep the splash screen visible while we fetch resources
+SplashScreen.preventAutoHideAsync();
 
 export type RootStackParamList = {
   MainTabs: undefined;
@@ -151,6 +155,19 @@ function MainTabs() {
 
 function AppContent() {
   const { theme } = useTheme();
+  const { isLoading } = useMacros();
+  const [isAppReady, setIsAppReady] = useState(false);
+
+  useEffect(() => {
+    if (!isLoading && !isAppReady) {
+      setIsAppReady(true);
+      SplashScreen.hideAsync();
+    }
+  }, [isLoading, isAppReady]);
+
+  if (!isAppReady) {
+    return null;
+  }
 
   const AppTheme: NavTheme = {
     ...DarkTheme,
