@@ -114,6 +114,7 @@ export default function HomeScreen() {
   const [tempExerciseName, setTempExerciseName] = useState("");
   const [showDateStrip, setShowDateStrip] = useState(false);
   const [freeMealDecision, setFreeMealDecision] = useState<string | null>(null);
+  const [isFreeMealLoggedThisWeekend, setIsFreeMealLoggedThisWeekend] = useState(false);
 
   const loadDecision = useCallback(async () => {
     const now = new Date();
@@ -124,11 +125,25 @@ export default function HomeScreen() {
     const friKey = getLocalDateString(fri);
     const decision = await SettingsService.getSetting(`free_meal_decision_${friKey}`);
     setFreeMealDecision(decision);
+
+    // Check if free meal already used this weekend
+    let logged = false;
+    for (let i = 0; i <= 2; i++) {
+      const d = new Date(fri);
+      d.setDate(fri.getDate() + i);
+      const ds = getLocalDateString(d);
+      const foods = await DiaryService.getEatenFoods(ds);
+      if (foods.some((f) => f.mealCategoryId === "free_meal")) {
+        logged = true;
+        break;
+      }
+    }
+    setIsFreeMealLoggedThisWeekend(logged);
   }, []);
 
   useEffect(() => {
     loadDecision();
-  }, [currentDate, loadDecision]);
+  }, [currentDate, loadDecision, meals]);
 
   // ── SnackBar (undo delete) animation ──────────────────────
   const snackOpacity = React.useRef(new Animated.Value(0)).current;
@@ -578,7 +593,7 @@ export default function HomeScreen() {
             const d = new Date(currentDate + "T12:00:00").getDay();
             return d === 0 || d === 6 || (d === 5 && new Date().getHours() >= 16);
           })();
-          const shouldShowEmpty = freeMealDecision === "yes" && isWeekend;
+          const shouldShowEmpty = freeMealDecision === "yes" && isWeekend && !isFreeMealLoggedThisWeekend;
 
           if (hasItems || shouldShowEmpty) {
             return renderMealCard("free_meal");

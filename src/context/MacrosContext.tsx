@@ -342,6 +342,25 @@ export const MacrosProvider: React.FC<Props> = ({ children }) => {
       setMetabolismEnabled(metabolismStored === "true");
 
       const storedMeta = await MealService.getAllCategories();
+      
+      // Safety check: Ensure all default categories exist in the DB
+      const storedIds = new Set(storedMeta.map(m => m.id));
+      for (const [id, info] of Object.entries(DEFAULT_MEAL_METADATA)) {
+        if (!storedIds.has(id)) {
+          await MealService.upsertCategory({
+            id,
+            name: info.name,
+            color: info.color,
+            icon: info.icon,
+            displayOrder: Object.keys(DEFAULT_MEAL_METADATA).indexOf(id)
+          });
+          // Refresh storedMeta after inserting missing defaults
+          const updatedMeta = await MealService.getAllCategories();
+          storedMeta.splice(0, storedMeta.length, ...updatedMeta);
+          break; // One refresh is enough as we loop
+        }
+      }
+
       let currentMeta: MealMetadata = { ...DEFAULT_MEAL_METADATA };
       if (storedMeta.length > 0) {
         storedMeta.forEach(cat => {

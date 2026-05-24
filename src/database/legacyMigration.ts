@@ -98,6 +98,7 @@ export const runLegacyMigration = async (): Promise<boolean> => {
           { id: 'lunch', name: 'Almoço', color: '#60A5FA', icon: 'UtensilsCrossed', displayOrder: 1 },
           { id: 'dinner', name: 'Jantar', color: '#8FAEEB', icon: 'Moon', displayOrder: 2 },
           { id: 'snacks', name: 'Lanches', color: '#FBBF24', icon: 'Cookie', displayOrder: 3 },
+          { id: 'free_meal', name: 'Refeição Livre', color: '#F87171', icon: 'Pizza', displayOrder: 4 },
         ];
         for (const cat of defaults) {
           await tx.insert(schema.mealCategories).values(cat).onConflictDoNothing();
