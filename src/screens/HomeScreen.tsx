@@ -1,5 +1,6 @@
 import { SettingsService } from "../database/services/SettingsService";
-import { NavigationProp, useNavigation } from "@react-navigation/native";
+import { DiaryService } from "../database/services/DiaryService";
+import { NavigationProp, useNavigation, useFocusEffect } from "@react-navigation/native";
 import {
   Apple,
   Beef,
@@ -44,7 +45,7 @@ import FreeMealCard from "../components/FreeMealCard";
 import { EatenFood, MealKey, useMacros } from "../context/MacrosContext";
 import { useTheme } from "../context/ThemeContext";
 import { useAnimatedKeyboard } from "../hooks/useAnimatedKeyboard";
-import { getLocalDateString } from "../utils/dateUtils";
+import { getLocalDateString, getFridayOfCurrentWeek, getWeekendDates, isWeekendDay } from "../utils/dateUtils";
 
 const AVAILABLE_ICONS = {
   Sunset,
@@ -117,33 +118,46 @@ export default function HomeScreen() {
   const [isFreeMealLoggedThisWeekend, setIsFreeMealLoggedThisWeekend] = useState(false);
 
   const loadDecision = useCallback(async () => {
-    const now = new Date();
-    const day = now.getDay();
-    const diff = 5 - (day === 0 ? 7 : day);
-    const fri = new Date(now);
-    fri.setDate(now.getDate() + diff);
-    const friKey = getLocalDateString(fri);
-    const decision = await SettingsService.getSetting(`free_meal_decision_${friKey}`);
-    setFreeMealDecision(decision);
+    try {
+      const friKey = getFridayOfCurrentWeek(currentDate);
+      const decision = await SettingsService.getSetting(`free_meal_decision_${friKey}`);
+      setFreeMealDecision(decision);
 
-    // Check if free meal already used this weekend
-    let logged = false;
-    for (let i = 0; i <= 2; i++) {
-      const d = new Date(fri);
-      d.setDate(fri.getDate() + i);
-      const ds = getLocalDateString(d);
-      const foods = await DiaryService.getEatenFoods(ds);
-      if (foods.some((f) => f.mealCategoryId === "free_meal")) {
-        logged = true;
-        break;
+      // Check if free meal already used this weekend
+      const weekendDates = getWeekendDates(currentDate);
+      let logged = false;
+
+      // 1. Check database for all weekend days
+      for (const ds of weekendDates) {
+        const foods = await DiaryService.getEatenFoods(ds);
+        if (foods && foods.some((f) => f.mealCategoryId === "free_meal")) {
+          logged = true;
+          break;
+        }
       }
+
+      // 2. Extra safety: Check if current date in 'meals' has it (covers immediate state change)
+      const isViewingWeekend = isWeekendDay(currentDate);
+      if (isViewingWeekend && meals["free_meal"] && meals["free_meal"].length > 0) {
+        logged = true;
+      }
+      
+      setIsFreeMealLoggedThisWeekend(logged);
+    } catch (err) {
+      console.error("[HomeScreen] loadDecision error:", err);
     }
-    setIsFreeMealLoggedThisWeekend(logged);
-  }, []);
+  }, [currentDate, meals]);
+
+  // Combined effect: triggered on focus and when meals/date change
+  useFocusEffect(
+    useCallback(() => {
+      loadDecision();
+    }, [loadDecision])
+  );
 
   useEffect(() => {
     loadDecision();
-  }, [currentDate, loadDecision, meals]);
+  }, [meals, currentDate, loadDecision]);
 
   // ── SnackBar (undo delete) animation ──────────────────────
   const snackOpacity = React.useRef(new Animated.Value(0)).current;
@@ -588,11 +602,9 @@ export default function HomeScreen() {
           .map((key) => renderMealCard(key as MealKey))}
 
         {(() => {
-          const hasItems = meals["free_meal"]?.length > 0;
-          const isWeekend = (() => {
-            const d = new Date(currentDate + "T12:00:00").getDay();
-            return d === 0 || d === 6 || (d === 5 && new Date().getHours() >= 16);
-          })();
+          const hasItems = (meals["free_meal"]?.length || 0) > 0;
+          const isWeekend = isWeekendDay(currentDate);
+          
           const shouldShowEmpty = freeMealDecision === "yes" && isWeekend && !isFreeMealLoggedThisWeekend;
 
           if (hasItems || shouldShowEmpty) {

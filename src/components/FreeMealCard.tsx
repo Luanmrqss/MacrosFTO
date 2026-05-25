@@ -3,7 +3,7 @@ import React, { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useMacros } from "../context/MacrosContext";
 import { useTheme } from "../context/ThemeContext";
-import { getLocalDateString } from "../utils/dateUtils";
+import { getLocalDateString, getFridayOfCurrentWeek, getWeekendDates, isWeekendDay } from "../utils/dateUtils";
 import { SettingsService } from "../database/services/SettingsService";
 import { DiaryService } from "../database/services/DiaryService";
 
@@ -23,35 +23,14 @@ export default function FreeMealCard({ triggerCalc }: FreeMealCardProps) {
   const [decision, setDecision] = useState<"yes" | "no" | null>(null);
   const [isLogged, setIsLogged] = useState(false);
 
-  // Get Friday of the current week (Monday-Sunday cycle)
-  const getFridayOfCurrentWeek = (date: Date = new Date()): string => {
-    const result = new Date(date);
-    const day = result.getDay();
-    const diff = 5 - (day === 0 ? 7 : day);
-    result.setDate(result.getDate() + diff);
-    return getLocalDateString(result);
-  };
-
-  const fridayDate = getFridayOfCurrentWeek();
+  const fridayDate = getFridayOfCurrentWeek(currentDate);
   const decisionKey = `free_meal_decision_${fridayDate}`;
   const viewCountKey = `free_meal_view_count_${fridayDate}`;
-
-  const getWeekendDates = (fridayDateStr: string): string[] => {
-    const [y, m, d] = fridayDateStr.split("-").map(Number);
-    const friday = new Date(y, m - 1, d);
-    const dates: string[] = [];
-    for (let i = 0; i <= 2; i++) {
-      const day = new Date(friday);
-      day.setDate(friday.getDate() + i);
-      dates.push(getLocalDateString(day));
-    }
-    return dates;
-  };
 
   // Get Monday to Friday date keys for the current week
   const getWeekDaysUpToFriday = (fridayDateStr: string): string[] => {
     const [y, m, d] = fridayDateStr.split("-").map(Number);
-    const friday = new Date(y, m - 1, d);
+    const friday = new Date(y, m - 1, d, 12, 0, 0);
     const dates: string[] = [];
     for (let i = 4; i >= 0; i--) {
       const day = new Date(friday);
@@ -61,15 +40,7 @@ export default function FreeMealCard({ triggerCalc }: FreeMealCardProps) {
     return dates;
   };
 
-  // Determine if prompt should be visible
-  const checkTimeVisibility = (): boolean => {
-    const now = new Date();
-    const dayOfWeek = now.getDay();
-    const hour = now.getHours();
-    return (dayOfWeek === 5 && hour >= 16) || dayOfWeek === 6 || dayOfWeek === 0;
-  };
-
-  const isVisible = checkTimeVisibility();
+  const isVisible = isWeekendDay(currentDate) && currentDate === getLocalDateString(new Date());
 
   // Track if this component has been "seen" in this session to increment count only once
   const [hasBeenCounted, setHasBeenCounted] = useState(false);
@@ -95,7 +66,7 @@ export default function FreeMealCard({ triggerCalc }: FreeMealCardProps) {
         const newCount = viewCount + 1;
         await SettingsService.setSetting(viewCountKey, String(newCount));
         setHasBeenCounted(true);
-        if (newCount > 3 && !savedDecision) {
+        if (newCount >= 3 && !savedDecision) {
           setSessionLimitReached(true);
         }
       }
@@ -168,7 +139,7 @@ export default function FreeMealCard({ triggerCalc }: FreeMealCardProps) {
       setActiveDays(loggedDays);
 
       // Check if logged in weekend
-      const weekendDates = getWeekendDates(fridayDate);
+      const weekendDates = getWeekendDates(currentDate);
       let logged = false;
       for (const d of weekendDates) {
         const foods = await DiaryService.getEatenFoods(d);
@@ -196,15 +167,6 @@ export default function FreeMealCard({ triggerCalc }: FreeMealCardProps) {
       await SettingsService.setSetting(decisionKey, choice);
     } catch (e) {
       console.error("Failed to save decision", e);
-    }
-  };
-
-  const handleReset = async () => {
-    try {
-      setDecision(null);
-      await SettingsService.deleteSetting(decisionKey);
-    } catch (e) {
-      console.error("Failed to reset decision", e);
     }
   };
 
