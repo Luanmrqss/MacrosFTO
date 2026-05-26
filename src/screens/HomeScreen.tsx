@@ -121,7 +121,7 @@ export default function HomeScreen() {
     try {
       const friKey = getFridayOfCurrentWeek(currentDate);
       const decision = await SettingsService.getSetting(`free_meal_decision_${friKey}`);
-      setFreeMealDecision(decision);
+      setFreeMealDecision(decision ?? null);
 
       // Check if free meal already used this weekend
       const weekendDates = getWeekendDates(currentDate);

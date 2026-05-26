@@ -21,6 +21,7 @@ import HomeScreen from "./src/screens/HomeScreen";
 import ProfileScreen from "./src/screens/ProfileScreen";
 import SearchFoodScreen from "./src/screens/SearchFoodScreen";
 import StatsScreen from "./src/screens/StatsScreen";
+import CustomSplashScreen from "./src/components/CustomSplashScreen";
 
 // Keep the splash screen visible while we fetch resources
 SplashScreen.preventAutoHideAsync();
@@ -156,17 +157,23 @@ function MainTabs() {
 function AppContent() {
   const { theme } = useTheme();
   const { isLoading } = useMacros();
-  const [isAppReady, setIsAppReady] = useState(false);
+  const [isSplashFinished, setIsSplashFinished] = useState(false);
 
   useEffect(() => {
-    if (!isLoading && !isAppReady) {
-      setIsAppReady(true);
-      SplashScreen.hideAsync();
+    if (!isLoading) {
+      SplashScreen.hideAsync().catch((err) => {
+        console.warn("Failed to hide native splash screen:", err);
+      });
     }
-  }, [isLoading, isAppReady]);
+  }, [isLoading]);
 
-  if (!isAppReady) {
-    return null;
+  if (!isSplashFinished) {
+    return (
+      <CustomSplashScreen
+        isReady={!isLoading}
+        onAnimationComplete={() => setIsSplashFinished(true)}
+      />
+    );
   }
 
   const AppTheme: NavTheme = {
