@@ -22,10 +22,8 @@ import ProfileScreen from "./src/screens/ProfileScreen";
 import SearchFoodScreen from "./src/screens/SearchFoodScreen";
 import StatsScreen from "./src/screens/StatsScreen";
 import CustomSplashScreen from "./src/components/CustomSplashScreen";
-
 // Keep the splash screen visible while we fetch resources
 SplashScreen.preventAutoHideAsync();
-
 export type RootStackParamList = {
   MainTabs: undefined;
   HomeTab: undefined;
@@ -159,23 +157,6 @@ function AppContent() {
   const { isLoading } = useMacros();
   const [isSplashFinished, setIsSplashFinished] = useState(false);
 
-  useEffect(() => {
-    if (!isLoading) {
-      SplashScreen.hideAsync().catch((err) => {
-        console.warn("Failed to hide native splash screen:", err);
-      });
-    }
-  }, [isLoading]);
-
-  if (!isSplashFinished) {
-    return (
-      <CustomSplashScreen
-        isReady={!isLoading}
-        onAnimationComplete={() => setIsSplashFinished(true)}
-      />
-    );
-  }
-
   const AppTheme: NavTheme = {
     ...DarkTheme,
     colors: {
@@ -190,53 +171,62 @@ function AppContent() {
   };
 
   return (
-    <NavigationContainer theme={AppTheme}>
-      <StatusBar style="light" />
-      <Stack.Navigator
-        screenOptions={{
-          animation: "slide_from_right",
-          headerStyle: {
-            backgroundColor: theme.colors.surface,
-          },
-          headerTintColor: theme.colors.text,
-          headerTitleStyle: {
-            fontWeight: "700",
-            fontSize: 17,
-          },
-          headerShadowVisible: false,
-        }}
-      >
-        <Stack.Screen
-          name="MainTabs"
-          component={MainTabs}
-          options={{ headerShown: false }}
-        />
-        <Stack.Screen
-          name="Search"
-          component={SearchFoodScreen}
-          options={({ route }) => ({
-            title: `Adicionar a ${route.params?.mealName}`,
-            headerBackTitle: "Voltar",
-          })}
-        />
-        <Stack.Screen
-          name="AddCustom"
-          component={AddCustomFoodScreen}
-          options={{
-            title: "Criar Alimento",
-            headerBackTitle: "Voltar",
+    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+      <NavigationContainer theme={AppTheme}>
+        <StatusBar style="light" />
+        <Stack.Navigator
+          screenOptions={{
+            animation: "slide_from_right",
+            headerStyle: {
+              backgroundColor: theme.colors.surface,
+            },
+            headerTintColor: theme.colors.text,
+            headerTitleStyle: {
+              fontWeight: "700",
+              fontSize: 17,
+            },
+            headerShadowVisible: false,
           }}
+        >
+          <Stack.Screen
+            name="MainTabs"
+            component={MainTabs}
+            options={{ headerShown: false }}
+          />
+          <Stack.Screen
+            name="Search"
+            component={SearchFoodScreen}
+            options={({ route }) => ({
+              title: `Adicionar a ${route.params?.mealName}`,
+              headerBackTitle: "Voltar",
+            })}
+          />
+          <Stack.Screen
+            name="AddCustom"
+            component={AddCustomFoodScreen}
+            options={{
+              title: "Criar Alimento",
+              headerBackTitle: "Voltar",
+            }}
+          />
+          <Stack.Screen
+            name="EditProfile"
+            component={EditProfileScreen}
+            options={{
+              title: "Editar Perfil",
+              headerBackTitle: "Voltar",
+            }}
+          />
+        </Stack.Navigator>
+      </NavigationContainer>
+
+      {!isSplashFinished && (
+        <CustomSplashScreen
+          isReady={!isLoading}
+          onAnimationComplete={() => setIsSplashFinished(true)}
         />
-        <Stack.Screen
-          name="EditProfile"
-          component={EditProfileScreen}
-          options={{
-            title: "Editar Perfil",
-            headerBackTitle: "Voltar",
-          }}
-        />
-      </Stack.Navigator>
-    </NavigationContainer>
+      )}
+    </View>
   );
 }
 

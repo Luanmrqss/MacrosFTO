@@ -111,29 +111,53 @@ export function estimateTDEE(
 ): number | null {
   if (emaPoints.length < 2) return null;
 
-  const neutralDays: number[] = [];
+  // 1. Filtrar registros dos últimos 30 dias a partir da última pesagem
+  const sorted = [...emaPoints].sort((a, b) => a.date.localeCompare(b.date));
+  const latestPoint = sorted[sorted.length - 1];
+  const latestDate = parseDateUTC(latestPoint.date);
+  
+  const windowDays = 30;
+  const cutoffDate = new Date(latestDate.getTime() - windowDays * 24 * 60 * 60 * 1000);
+  const cutoffDateStr = cutoffDate.toISOString().split("T")[0];
 
-  for (let i = 1; i < emaPoints.length; i++) {
-    const prev = emaPoints[i - 1];
-    const curr = emaPoints[i];
-    const emaDelta = Math.abs((curr.ema ?? curr.weight) - (prev.ema ?? prev.weight));
-    const gap = Math.max(1, daysBetween(prev.date, curr.date));
+  const windowPoints = sorted.filter((p) => p.date >= cutoffDateStr);
+  if (windowPoints.length < 2) return null;
 
-    // Scale threshold by the gap size
-    if (emaDelta < neutralThresholdKg * gap) {
-      const cals = dailyCalories[curr.date];
-      if (cals && cals > 0) {
-        neutralDays.push(cals);
-      }
+  const firstPoint = windowPoints[0];
+  const lastPoint = windowPoints[windowPoints.length - 1];
+  const totalDays = Math.max(1, daysBetween(firstPoint.date, lastPoint.date));
+
+  // 2. Calcular o consumo calórico médio nos dias em que houve registros (> 0 kcal)
+  let totalCalories = 0;
+  let loggedDaysCount = 0;
+
+  for (let i = 0; i <= totalDays; i++) {
+    const current = new Date(parseDateUTC(firstPoint.date).getTime() + i * 24 * 60 * 60 * 1000);
+    const dateStr = current.toISOString().split("T")[0];
+    const cals = dailyCalories[dateStr];
+    if (cals !== undefined && cals > 0) {
+      totalCalories += cals;
+      loggedDaysCount++;
     }
   }
 
-  if (neutralDays.length === 0) return null;
+  // Requisito de dados mínimos: pelo menos 5 dias de diário preenchidos na janela
+  if (loggedDaysCount < 5) return null;
 
-  return Math.round(
-    neutralDays.reduce((sum, c) => sum + c, 0) / neutralDays.length
-  );
+  const avgDailyCalories = totalCalories / loggedDaysCount;
+
+  // 3. Calcular a variação de peso (usando os valores de EMA)
+  const weightChange = (lastPoint.ema ?? lastPoint.weight) - (firstPoint.ema ?? firstPoint.weight);
+
+  // 4. Aplicar a fórmula adaptativa: TDEE = CalIngeridas - (DeltaPesoKg * 7700 / Dias)
+  const rawTDEE = avgDailyCalories - (weightChange * 7700) / totalDays;
+
+  // 5. Aplicar travas de segurança (mínimo 1200 kcal, máximo 5000 kcal)
+  const safeTDEE = Math.max(1200, Math.min(5000, rawTDEE));
+
+  return Math.round(safeTDEE);
 }
+
 
 // ─── Eligibility Check ────────────────────────────────────────────────────────
 /**

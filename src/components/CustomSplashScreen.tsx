@@ -9,6 +9,7 @@ import {
   Platform,
 } from "react-native";
 import { Flame } from "lucide-react-native";
+import * as SplashScreen from "expo-splash-screen";
 import { useTheme } from "../context/ThemeContext";
 
 const { height: SCREEN_HEIGHT } = Dimensions.get("window");
@@ -41,6 +42,9 @@ export default function CustomSplashScreen({
   const MIN_DISPLAY_TIME = 1200; // Snappier time in ms to display the splash screen
 
   useEffect(() => {
+    // Hide native splash screen as soon as CustomSplashScreen is mounted and drawing
+    SplashScreen.hideAsync().catch(() => {});
+
     // 1. Initial Animations (Logo bounce and fade-in)
     Animated.parallel([
       Animated.timing(logoOpacity, {
