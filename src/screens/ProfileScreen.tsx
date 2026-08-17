@@ -1,11 +1,12 @@
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { Flame, Percent, Ruler, Settings, Weight } from "lucide-react-native";
+import { Flame, Percent, Ruler, Settings, Weight, Timer, ChevronRight } from "lucide-react-native";
 import React, { useEffect, useState } from "react";
 import {
   Dimensions,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TouchableOpacity,
   View,
@@ -19,11 +20,16 @@ import Svg, {
   Stop,
 } from "react-native-svg";
 
+
+
 import { RootStackParamList } from "../../App";
 import { useMacros } from "../context/MacrosContext";
 import { useTheme } from "../context/ThemeContext";
 import { theme as legacyTheme } from "../styles/theme";
 import { SettingsService } from "../database/services/SettingsService";
+import { useFasting, FASTING_PROTOCOLS } from "../context/FastingContext";
+import FastingDetailModal from "../components/FastingDetailModal";
+
 
 const { width } = Dimensions.get("window");
 
@@ -40,8 +46,11 @@ export default function ProfileScreen() {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { targets, adjustedTargets, exerciseCalories, meals, weightHistory } = useMacros();
+  const { isFastingEnabled, toggleFastingEnabled, selectedProtocol, changeProtocol, activeFast } = useFasting();
+  const [isFastingModalVisible, setIsFastingModalVisible] = useState(false);
   const styles = getStyles(theme);
   const [profile, setProfile] = useState<ProfileData>({
+
     name: "Usuário",
     weightKg: "--",
     heightCm: "--",
@@ -365,9 +374,10 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-
       </ScrollView>
     </View>
+
+
   );
 }
 
@@ -623,6 +633,62 @@ function getStyles(theme: any) {
     color: theme.colors.textSecondary,
     fontSize: 12,
   },
-
+  fastingHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  fastingSubtitle: {
+    fontSize: 11,
+    color: theme.colors.textSecondary,
+    marginTop: 2,
+  },
+  fastingOptionsBox: {
+    marginTop: 14,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.borderLight || "rgba(255,255,255,0.08)",
+  },
+  fastingProtocolRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 12,
+  },
+  fastingProtocolLabel: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: theme.colors.text,
+  },
+  protocolBadgesRow: {
+    flexDirection: "row",
+    gap: 6,
+  },
+  protoBadge: {
+    backgroundColor: theme.colors.surfaceSelected || "#2A2A3D",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  protoBadgeText: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: theme.colors.textSecondary,
+  },
+  openFastingDetailBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: theme.colors.surfaceSelected || "#2A2A3D",
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+  },
+  openFastingDetailBtnText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: theme.colors.primary,
+  },
 });
 }
+

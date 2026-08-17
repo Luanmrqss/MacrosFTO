@@ -94,6 +94,19 @@ export const weightHistory = sqliteTable('weight_history', {
   createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`),
 });
 
+// 2.9. Histórico e Controle de Jejum Intermitente
+export const fastingLogs = sqliteTable('fasting_logs', {
+  id: text('id').primaryKey(),
+  protocol: text('protocol').notNull(), // '14:10', '16:8', '18:6', '20:4', 'custom'
+  targetHours: real('target_hours').notNull(),
+  startTime: text('start_time').notNull(), // ISO String
+  endTime: text('end_time'), // ISO String (null se ativo)
+  status: text('status').notNull(), // 'active', 'completed', 'cancelled'
+  notes: text('notes'),
+  createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`),
+});
+
+
 // --- Relations ---
 
 export const diaryLogsRelations = relations(diaryLogs, ({ many }) => ({

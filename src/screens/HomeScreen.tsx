@@ -22,9 +22,11 @@ import {
   Plus,
   Sandwich,
   Sunset,
+  Timer,
   Trash2,
   UtensilsCrossed,
 } from "lucide-react-native";
+
 import React, { useEffect, useState, useCallback } from "react";
 import {
   Animated,
@@ -42,7 +44,11 @@ import { RootStackParamList } from "../../App";
 import CalorieRing from "../components/CalorieRing";
 import MacroChip from "../components/MacroChip";
 import FreeMealCard from "../components/FreeMealCard";
+import FastingCard from "../components/FastingCard";
+import FastingDetailModal from "../components/FastingDetailModal";
 import { EatenFood, MealKey, useMacros } from "../context/MacrosContext";
+import { useFasting } from "../context/FastingContext";
+
 import { useTheme } from "../context/ThemeContext";
 import { useAnimatedKeyboard } from "../hooks/useAnimatedKeyboard";
 import { getLocalDateString, getFridayOfCurrentWeek, getWeekendDates, isWeekendDay } from "../utils/dateUtils";
@@ -97,7 +103,10 @@ export default function HomeScreen() {
     pendingDelete,
     undoRemoveFood,
   } = useMacros();
+  const { isFastingEnabled } = useFasting();
+  const [isFastingModalVisible, setIsFastingModalVisible] = useState(false);
   const { theme } = useTheme();
+
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
   const keyboardPadding = useAnimatedKeyboard();
@@ -613,8 +622,36 @@ export default function HomeScreen() {
           return null;
         })()}
 
+        {/* Fasting Section */}
+        {isFastingEnabled && (
+          <View style={{ marginTop: theme.spacing?.l || 24 }}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Jejum Intermitente</Text>
+              <TouchableOpacity
+                style={styles.sectionActionBtn}
+                onPress={() => setIsFastingModalVisible(true)}
+              >
+                <Timer
+                  size={13}
+                  color={theme.colors.primary}
+                  strokeWidth={2.5}
+                />
+                <Text
+                  style={[styles.sectionAction, { color: theme.colors.primary }]}
+                >
+                  Ver Detalhes
+                </Text>
+              </TouchableOpacity>
+            </View>
+            <FastingCard onOpenDetails={() => setIsFastingModalVisible(true)} />
+          </View>
+        )}
+
+
         {/* Hydration Section */}
         <View style={styles.sectionHeader}>
+
+
           <Text style={styles.sectionTitle}>Hidratação</Text>
           <View style={styles.sectionActionBtn}>
             <Droplet
@@ -1176,13 +1213,22 @@ export default function HomeScreen() {
                   <Text style={styles.confirmTxt}>Salvar</Text>
                 </TouchableOpacity>
               </View>
+
             </ScrollView>
           </Animated.View>
         </View>
       </Modal>
+
+      {/* Fasting Detail Modal */}
+
+      <FastingDetailModal
+        visible={isFastingModalVisible}
+        onClose={() => setIsFastingModalVisible(false)}
+      />
     </View>
   );
 }
+
 
 function getStyles(theme: any) {
   return StyleSheet.create({

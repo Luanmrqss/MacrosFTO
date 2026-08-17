@@ -15,6 +15,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-cont
 
 import { Food, MacrosProvider, useMacros } from "./src/context/MacrosContext";
 import { ThemeProvider, useTheme } from "./src/context/ThemeContext";
+import { FastingProvider } from "./src/context/FastingContext";
 import AddCustomFoodScreen from "./src/screens/AddCustomFoodScreen";
 import EditProfileScreen from "./src/screens/EditProfileScreen";
 import HomeScreen from "./src/screens/HomeScreen";
@@ -235,9 +236,12 @@ export default function App() {
     <SafeAreaProvider>
       <ThemeProvider>
         <MacrosProvider>
-          <AppContent />
+          <FastingProvider>
+            <AppContent />
+          </FastingProvider>
         </MacrosProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );
 }
+

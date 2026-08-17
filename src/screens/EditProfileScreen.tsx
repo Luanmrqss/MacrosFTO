@@ -5,6 +5,7 @@ import {
     Database,
     Download,
     RefreshCw,
+    Timer,
     Trash2,
     Upload
 } from "lucide-react-native";
@@ -30,7 +31,9 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useMacros } from "../context/MacrosContext";
 import { useTheme } from "../context/ThemeContext";
+import { useFasting, FASTING_PROTOCOLS } from "../context/FastingContext";
 import { getLocalDateString } from "../utils/dateUtils";
+
 type Sex = "male" | "female";
 type ActivityLevel =
   | "sedentary"
@@ -126,8 +129,10 @@ export default function EditProfileScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const { setTargets, exportData, importData, showAlert, metabolismEnabled, setMetabolismEnabled } = useMacros();
+  const { isFastingEnabled, toggleFastingEnabled, selectedProtocol, changeProtocol } = useFasting();
   const { styles, sectionStyles, inputStyles, macroInputStyles } =
     getStyles(theme);
+
 
   const [profile, setProfile] = useState<ProfileData>(DEFAULT_PROFILE);
   const [proteinRatio, setProteinRatio] = useState("30");
@@ -588,6 +593,65 @@ export default function EditProfileScreen() {
             unit="ml"
           />
         </SectionCard>
+
+
+        <SectionCard title="⏱️ Jejum Intermitente">
+          <View style={styles.metabolismRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 15, fontWeight: "700", color: theme.colors.text }}>
+                Habilitar Módulo de Jejum
+              </Text>
+              <Text style={[styles.metabolismDesc, { marginTop: 2, color: theme.colors.textMuted }]}>
+                Exibe o cronômetro e acompanhamento metabólico na tela inicial.
+              </Text>
+            </View>
+            <Switch
+              value={isFastingEnabled}
+              onValueChange={toggleFastingEnabled}
+              trackColor={{
+                false: theme.colors.surfaceElevated,
+                true: theme.colors.primary + '88',
+              }}
+              thumbColor={isFastingEnabled ? theme.colors.primary : theme.colors.textMuted}
+            />
+          </View>
+
+          {isFastingEnabled && (
+            <View style={{ marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: theme.colors.borderLight }}>
+              <Text style={{ fontSize: 13, fontWeight: "700", color: theme.colors.text, marginBottom: 10 }}>
+                Protocolo Padrão Preferido
+              </Text>
+              <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+                {FASTING_PROTOCOLS.slice(0, 4).map((p) => {
+                  const isSelected = selectedProtocol === p.id;
+                  return (
+                    <TouchableOpacity
+                      key={p.id}
+                      style={{
+                        backgroundColor: isSelected ? theme.colors.primary : theme.colors.surfaceElevated,
+                        paddingHorizontal: 12,
+                        paddingVertical: 8,
+                        borderRadius: 10,
+                      }}
+                      onPress={() => changeProtocol(p.id)}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          fontWeight: "700",
+                          color: isSelected ? "#FFFFFF" : theme.colors.textSecondary,
+                        }}
+                      >
+                        {p.id} ({p.fastingHours}h)
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+          )}
+        </SectionCard>
+
 
 
         <SectionCard title="🧠 Metabolismo Adaptativo">
