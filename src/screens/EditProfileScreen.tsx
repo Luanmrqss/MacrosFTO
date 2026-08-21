@@ -16,7 +16,6 @@ import * as Sharing from "expo-sharing";
 import { useNavigation } from "@react-navigation/native";
 import { SettingsService } from "../database/services/SettingsService";
 import {
-    Alert,
     KeyboardAvoidingView,
     Modal,
     Platform,
@@ -795,9 +794,10 @@ export default function EditProfileScreen() {
           <TouchableOpacity
             style={styles.deleteDataBtn}
             onPress={() =>
-              Alert.alert(
+              showAlert(
                 "Apagar todos os dados",
                 "Isso irá apagar permanentemente todo o seu histórico, refeições, alimentos personalizados e configurações. Esta ação não pode ser desfeita.",
+                "confirm",
                 [
                   { text: "Cancelar", style: "cancel" },
                   {

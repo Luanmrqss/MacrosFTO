@@ -7,6 +7,10 @@
     "preview": {
       "node": "22.11.0",
       "distribution": "internal",
+      "env": {
+        "NODE_OPTIONS": "--max-old-space-size=2048",
+        "GRADLE_OPTS": "-Dorg.gradle.jvmargs='-Xmx2g -XX:MaxMetaspaceSize=512m -XX:+UseG1GC' -Dorg.gradle.workers.max=2"
+      },
       "android": {
         "buildType": "apk"
       }

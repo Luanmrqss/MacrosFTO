@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   ScrollView,
   SafeAreaView,
-  Alert,
 } from 'react-native';
 import {
   X,
@@ -32,6 +31,7 @@ import {
   FastingProtocolOption,
 } from '../context/FastingContext';
 import FastingRing from './FastingRing';
+import CustomAlert, { AlertType } from './CustomAlert';
 
 interface FastingDetailModalProps {
   visible: boolean;
@@ -58,6 +58,18 @@ export default function FastingDetailModal({ visible, onClose }: FastingDetailMo
 
   const [activeTab, setActiveTab] = useState<'timer' | 'stages' | 'history'>('timer');
   const [showEditTimeOptions, setShowEditTimeOptions] = useState(false);
+  const [alertConfig, setAlertConfig] = useState<{
+    visible: boolean;
+    title: string;
+    message: string;
+    type: AlertType;
+    buttons?: { text: string; style?: 'default' | 'cancel' | 'destructive'; onPress?: () => void }[];
+  }>({
+    visible: false,
+    title: '',
+    message: '',
+    type: 'info',
+  });
 
   const styles = getStyles(theme);
 
@@ -86,10 +98,12 @@ export default function FastingDetailModal({ visible, onClose }: FastingDetailMo
     FASTING_PROTOCOLS[1];
 
   const handleFinishPress = () => {
-    Alert.alert(
-      'Finalizar Jejum',
-      'Parabéns pela dedicação! Deseja concluir seu jejum e registrar no histórico?',
-      [
+    setAlertConfig({
+      visible: true,
+      title: 'Finalizar Jejum',
+      message: 'Parabéns pela dedicação! Deseja concluir seu jejum e registrar no histórico?',
+      type: 'success',
+      buttons: [
         { text: 'Cancelar', style: 'cancel' },
         {
           text: 'Concluir Jejum',
@@ -97,15 +111,17 @@ export default function FastingDetailModal({ visible, onClose }: FastingDetailMo
             await finishFast();
           },
         },
-      ]
-    );
+      ],
+    });
   };
 
   const handleCancelPress = () => {
-    Alert.alert(
-      'Cancelar Jejum',
-      'Tem certeza de que deseja interromper o cronômetro sem concluir?',
-      [
+    setAlertConfig({
+      visible: true,
+      title: 'Cancelar Jejum',
+      message: 'Tem certeza de que deseja interromper o cronômetro sem concluir?',
+      type: 'warning',
+      buttons: [
         { text: 'Voltar', style: 'cancel' },
         {
           text: 'Sim, Cancelar',
@@ -114,8 +130,8 @@ export default function FastingDetailModal({ visible, onClose }: FastingDetailMo
             await cancelFast();
           },
         },
-      ]
-    );
+      ],
+    });
   };
 
   const handleAdjustStartTime = (hoursAgo: number) => {
@@ -407,6 +423,15 @@ export default function FastingDetailModal({ visible, onClose }: FastingDetailMo
           )}
         </ScrollView>
       </SafeAreaView>
+
+      <CustomAlert
+        visible={alertConfig.visible}
+        title={alertConfig.title}
+        message={alertConfig.message}
+        type={alertConfig.type}
+        buttons={alertConfig.buttons}
+        onClose={() => setAlertConfig((prev) => ({ ...prev, visible: false }))}
+      />
     </Modal>
   );
 }
